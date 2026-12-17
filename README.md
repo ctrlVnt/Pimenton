@@ -57,6 +57,15 @@ A modern **Flutter** application built with **Material 3** for managing, organiz
 
 ---
 
+
+---
+
+## Download
+
+you can download the pre-release directly from GitHub: https://github.com/ctrlVnt/Pimenton/releases/tag/pre-release
+
+---
+
 ## 📄 License
 
 This project is open source and available under the [MIT License](LICENSE).
