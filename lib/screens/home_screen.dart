@@ -288,15 +288,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showNoWasteDialog() {
     final ingredientController = TextEditingController();
+    String selectedBookId = 'all';
+    List<_RecipeSearchResult> matchingResults = [];
+    bool hasSearched = false;
+    bool isSearching = false;
 
     showDialog(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setStateDialog) {
-            List<Recipe> matchingRecipes = [];
-            bool hasSearched = false;
-
             return AlertDialog(
               title: Row(
                 children: [
@@ -306,86 +307,208 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.8,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Enter ingredients you have (separated by commas):',
-                      style: TextStyle(fontSize: 14),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: ingredientController,
-                      decoration: const InputDecoration(
-                        labelText: 'e.g., tomatoes, garlic, basil',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonal(
-                        onPressed: () async {
-                          final input = ingredientController.text.trim();
-                          if (input.isEmpty) return;
-                          final queryIngredients = input
-                              .split(',')
-                              .map((e) => e.trim().toLowerCase())
-                              .where((e) => e.isNotEmpty)
-                              .toList();
-
-                          final allRecipes = await StorageService.instance.getRecipes();
-                          final matches = allRecipes.where((recipe) {
-                            final recipeIngredientsText = recipe.ingredients
-                                .join(' ')
-                                .toLowerCase();
-                            return queryIngredients.any((qi) => recipeIngredientsText.contains(qi));
-                          }).toList();
-
-                          setStateDialog(() {
-                            matchingRecipes = matches;
-                            hasSearched = true;
-                          });
-                        },
-                        child: const Text('Find Recipes'),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (hasSearched) ...[
+                width: MediaQuery.of(context).size.width * 0.85,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       const Text(
-                        'Matching Recipes:',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                        'Select Recipe Book:',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedBookId,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem(
+                            value: 'all',
+                            child: Text('All Recipe Books'),
+                          ),
+                          ..._books.map((b) => DropdownMenuItem(
+                                value: b.id,
+                                child: Text(b.name),
+                              )),
+                        ],
+                        onChanged: isSearching
+                            ? null
+                            : (val) {
+                                if (val != null) {
+                                  setStateDialog(() {
+                                    selectedBookId = val;
+                                  });
+                                }
+                              },
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Enter ingredients (separated by commas):',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: ingredientController,
+                        enabled: !isSearching,
+                        decoration: const InputDecoration(
+                          labelText: 'e.g., tomatoes, garlic, basil',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       SizedBox(
-                        height: 150,
-                        child: matchingRecipes.isEmpty
-                            ? const Center(child: Text('No recipes found with these ingredients.'))
-                            : ListView.builder(
-                                itemCount: matchingRecipes.length,
-                                itemBuilder: (context, index) {
-                                  final recipe = matchingRecipes[index];
-                                  return ListTile(
-                                    dense: true,
-                                    title: Text(recipe.title),
-                                    trailing: const Icon(Icons.chevron_right, size: 18),
-                                    onTap: () {
-                                      Navigator.pop(ctx);
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => RecipeDetailScreen(recipe: recipe),
-                                        ),
-                                      );
-                                    },
-                                  );
+                        width: double.infinity,
+                        child: FilledButton.tonal(
+                          onPressed: isSearching
+                              ? null
+                              : () async {
+                                  final input = ingredientController.text.trim();
+                                  if (input.isEmpty) return;
+
+                                  setStateDialog(() {
+                                    isSearching = true;
+                                  });
+
+                                  List<String> queryTerms = input
+                                      .split(RegExp(r'[,;\n]'))
+                                      .map((e) => e.trim().toLowerCase())
+                                      .where((e) => e.isNotEmpty)
+                                      .toList();
+                                  if (queryTerms.length == 1 && queryTerms.first.contains(' ')) {
+                                    queryTerms = queryTerms.first
+                                        .split(RegExp(r'\s+'))
+                                        .map((e) => e.trim().toLowerCase())
+                                        .where((e) => e.isNotEmpty)
+                                        .toList();
+                                  }
+
+                                  final allRecipes = await StorageService.instance.getRecipes();
+                                  final allBooks = await StorageService.instance.getBooks();
+                                  final bookMap = {for (var b in allBooks) b.id: b.name};
+
+                                  final targetRecipes = selectedBookId == 'all'
+                                      ? allRecipes
+                                      : allRecipes.where((r) => r.bookId == selectedBookId).toList();
+
+                                  final results = <_RecipeSearchResult>[];
+
+                                  for (final recipe in targetRecipes) {
+                                    final ingredientsText = recipe.ingredients.join(' ').toLowerCase();
+                                    final titleText = recipe.title.toLowerCase();
+                                    final descText = recipe.description.toLowerCase();
+                                    final instText = recipe.instructions.join(' ').toLowerCase();
+
+                                    final matchedIngredients = queryTerms
+                                        .where((t) => ingredientsText.contains(t))
+                                        .toList();
+                                    final matchedOther = queryTerms
+                                        .where((t) =>
+                                            !matchedIngredients.contains(t) &&
+                                            (titleText.contains(t) ||
+                                                descText.contains(t) ||
+                                                instText.contains(t)))
+                                        .toList();
+
+                                    final allMatches = [...matchedIngredients, ...matchedOther];
+
+                                    if (allMatches.isNotEmpty) {
+                                      results.add(_RecipeSearchResult(
+                                        recipe: recipe,
+                                        bookName: bookMap[recipe.bookId] ?? 'Unknown Book',
+                                        matchedTerms: allMatches,
+                                        ingredientMatchCount: matchedIngredients.length,
+                                      ));
+                                    }
+                                  }
+
+                                  results.sort((a, b) {
+                                    final compIng = b.ingredientMatchCount.compareTo(a.ingredientMatchCount);
+                                    if (compIng != 0) return compIng;
+                                    return b.matchedTerms.length.compareTo(a.matchedTerms.length);
+                                  });
+
+                                  setStateDialog(() {
+                                    matchingResults = results;
+                                    hasSearched = true;
+                                    isSearching = false;
+                                  });
                                 },
-                              ),
+                          child: isSearching
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Text('Find Recipes'),
+                        ),
                       ),
+                      if (hasSearched) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          'Matching Recipes (${matchingResults.length}):',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 200,
+                          child: matchingResults.isEmpty
+                              ? const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(16.0),
+                                    child: Text(
+                                      'No recipes found matching your ingredients.',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                )
+                              : ListView.builder(
+                                  itemCount: matchingResults.length,
+                                  itemBuilder: (context, index) {
+                                    final res = matchingResults[index];
+                                    return ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      dense: true,
+                                      leading: CircleAvatar(
+                                        radius: 16,
+                                        backgroundColor:
+                                            Theme.of(context).colorScheme.primaryContainer,
+                                        child: Icon(
+                                          Icons.menu_book,
+                                          size: 16,
+                                          color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                        ),
+                                      ),
+                                      title: Text(
+                                        res.recipe.title,
+                                        style: const TextStyle(fontWeight: FontWeight.w600),
+                                      ),
+                                      subtitle: Text(
+                                        'Book: ${res.bookName}\nMatches: ${res.matchedTerms.join(', ')}',
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                      isThreeLine: true,
+                                      trailing: const Icon(Icons.chevron_right, size: 18),
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                RecipeDetailScreen(recipe: res.recipe),
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               actions: [
@@ -595,4 +718,18 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _RecipeSearchResult {
+  final Recipe recipe;
+  final String bookName;
+  final List<String> matchedTerms;
+  final int ingredientMatchCount;
+
+  _RecipeSearchResult({
+    required this.recipe,
+    required this.bookName,
+    required this.matchedTerms,
+    required this.ingredientMatchCount,
+  });
 }
