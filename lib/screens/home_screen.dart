@@ -8,6 +8,7 @@ import '../services/storage_service.dart';
 import 'book_detail_screen.dart';
 import 'recipe_detail_screen.dart';
 import 'recipe_edit_screen.dart';
+import 'settings_screen.dart';
 import 'web_import_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -406,6 +407,20 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('My Recipe Books'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: 'Settings',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SettingsScreen(),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [

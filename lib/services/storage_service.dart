@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/recipe.dart';
 import '../models/recipe_book.dart';
@@ -6,9 +7,23 @@ import '../models/recipe_book.dart';
 class StorageService {
   static const String _booksKey = 'recipe_books_key';
   static const String _recipesKey = 'recipes_key';
+  static const String _themeModeKey = 'theme_mode_key';
 
   static final StorageService instance = StorageService._internal();
   StorageService._internal();
+
+  Future<ThemeMode> getThemeMode() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? value = prefs.getString(_themeModeKey);
+    if (value == 'light') return ThemeMode.light;
+    if (value == 'dark') return ThemeMode.dark;
+    return ThemeMode.system;
+  }
+
+  Future<void> saveThemeMode(ThemeMode mode) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_themeModeKey, mode.name);
+  }
 
   Future<List<RecipeBook>> getBooks() async {
     final prefs = await SharedPreferences.getInstance();
