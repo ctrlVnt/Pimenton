@@ -109,23 +109,32 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
     final remainder = val - whole;
 
     String fractionStr = '';
-    if ((remainder - 0.25).abs() < 0.04) {
+    if ((remainder - 0.125).abs() < 0.03) {
+      fractionStr = '1/8';
+    } else if ((remainder - 0.25).abs() < 0.04) {
       fractionStr = '1/4';
     } else if ((remainder - 0.333).abs() < 0.04) {
       fractionStr = '1/3';
+    } else if ((remainder - 0.375).abs() < 0.03) {
+      fractionStr = '3/8';
     } else if ((remainder - 0.5).abs() < 0.04) {
       fractionStr = '1/2';
+    } else if ((remainder - 0.625).abs() < 0.03) {
+      fractionStr = '5/8';
     } else if ((remainder - 0.666).abs() < 0.04) {
       fractionStr = '2/3';
     } else if ((remainder - 0.75).abs() < 0.04) {
       fractionStr = '3/4';
+    } else if ((remainder - 0.875).abs() < 0.03) {
+      fractionStr = '7/8';
     }
 
     if (fractionStr.isNotEmpty) {
       return whole > 0 ? '$whole $fractionStr' : fractionStr;
     }
 
-    return val.toStringAsFixed(val % 1 == 0 ? 0 : 2);
+    final formatted = val.toStringAsFixed(2);
+    return formatted.replaceAll(RegExp(r'\.?0+$'), '');
   }
 
   String _scaleIngredient(String ingredient, double ratio) {
@@ -135,6 +144,44 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
     return ingredient.replaceAllMapped(regex, (match) {
       final text = match.group(0)!;
+      final matchStart = match.start;
+      final matchEnd = match.end;
+
+      final precedingText = ingredient.substring(0, matchStart);
+      final followingText = ingredient.substring(matchEnd);
+
+      // Do not scale non-quantity numbers:
+      // A. Temperatures (e.g. 350°F, 180°C, 350 deg, 350 degrees)
+      if (RegExp(r'^\s*(?:°|deg|degree|f\b|c\b)', caseSensitive: false).hasMatch(followingText)) {
+        return text;
+      }
+
+      // B. Dimensions / Thickness (e.g. 1/2 inch, 1 cm, 2 mm, 1/4")
+      if (RegExp(r'^\s*(?:inch|in\b|cm\b|mm\b|")', caseSensitive: false).hasMatch(followingText)) {
+        return text;
+      }
+
+      // C. Cooking time (e.g. 20 mins, 1 hour, 30 sec)
+      if (RegExp(r'^\s*(?:hr|hour|min|minute|sec|second)', caseSensitive: false).hasMatch(followingText)) {
+        return text;
+      }
+
+      // D. Labels/Identifiers (e.g. Grade 1, Option 2, Type 00, Step 3, #1)
+      if (RegExp(r'(?:grade|option|type|no\.?|#|step)\s*$', caseSensitive: false).hasMatch(precedingText)) {
+        return text;
+      }
+
+      // E. Container size in parentheses when preceded by a container count (e.g. 1 can (15 oz))
+      final insideParen = precedingText.contains('(') && followingText.contains(')');
+      if (insideParen) {
+        final hasContainerWord = RegExp(
+          r'\b(?:can|cans|pkg|pkgs|package|packages|box|boxes|tin|tins|jar|jars|bottle|bottles|bag|bags|envelope|envelopes|stick|sticks|slice|slices)\b',
+          caseSensitive: false,
+        ).hasMatch(precedingText);
+        if (hasContainerWord) {
+          return text;
+        }
+      }
 
       // 1. Mixed fraction: e.g. "1 1/2"
       if (text.contains(' ') && text.contains('/')) {
