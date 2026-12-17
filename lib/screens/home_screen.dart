@@ -1,10 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import '../models/recipe.dart';
 import '../models/recipe_book.dart';
 import '../services/recipe_parser_service.dart';
 import '../services/sharing_service.dart';
 import '../services/storage_service.dart';
 import 'book_detail_screen.dart';
+import 'recipe_detail_screen.dart';
 import 'recipe_edit_screen.dart';
 import 'web_import_screen.dart';
 
@@ -283,6 +285,121 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _showNoWasteDialog() {
+    final ingredientController = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setStateDialog) {
+            List<Recipe> matchingRecipes = [];
+            bool hasSearched = false;
+
+            return AlertDialog(
+              title: Row(
+                children: [
+                  Icon(Icons.eco, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  const Text('No Waste Kitchen'),
+                ],
+              ),
+              content: SizedBox(
+                width: MediaQuery.of(context).size.width * 0.8,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Enter ingredients you have (separated by commas):',
+                      style: TextStyle(fontSize: 14),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: ingredientController,
+                      decoration: const InputDecoration(
+                        labelText: 'e.g., tomatoes, garlic, basil',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonal(
+                        onPressed: () async {
+                          final input = ingredientController.text.trim();
+                          if (input.isEmpty) return;
+                          final queryIngredients = input
+                              .split(',')
+                              .map((e) => e.trim().toLowerCase())
+                              .where((e) => e.isNotEmpty)
+                              .toList();
+
+                          final allRecipes = await StorageService.instance.getRecipes();
+                          final matches = allRecipes.where((recipe) {
+                            final recipeIngredientsText = recipe.ingredients
+                                .join(' ')
+                                .toLowerCase();
+                            return queryIngredients.any((qi) => recipeIngredientsText.contains(qi));
+                          }).toList();
+
+                          setStateDialog(() {
+                            matchingRecipes = matches;
+                            hasSearched = true;
+                          });
+                        },
+                        child: const Text('Find Recipes'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (hasSearched) ...[
+                      const Text(
+                        'Matching Recipes:',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 150,
+                        child: matchingRecipes.isEmpty
+                            ? const Center(child: Text('No recipes found with these ingredients.'))
+                            : ListView.builder(
+                                itemCount: matchingRecipes.length,
+                                itemBuilder: (context, index) {
+                                  final recipe = matchingRecipes[index];
+                                  return ListTile(
+                                    dense: true,
+                                    title: Text(recipe.title),
+                                    trailing: const Icon(Icons.chevron_right, size: 18),
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (context) => RecipeDetailScreen(recipe: recipe),
+                                        ),
+                                      );
+                                    },
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -290,121 +407,172 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('My Recipe Books'),
         centerTitle: true,
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _books.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Card(
+              elevation: 0,
+              color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.5),
+              child: InkWell(
+                onTap: _showNoWasteDialog,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Row(
                     children: [
-                      const Icon(Icons.menu_book, size: 64, color: Colors.grey),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No recipe books found',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                    ],
-                  ),
-                )
-              : GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
-                    childAspectRatio: 0.9,
-                  ),
-                  itemCount: _books.length,
-                  itemBuilder: (context, index) {
-                    final book = _books[index];
-                    return Card(
-                      clipBehavior: Clip.antiAlias,
-                      elevation: 2,
-                      child: InkWell(
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => BookDetailScreen(book: book),
-                            ),
-                          );
-                          _loadBooks();
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor:
-                                        Theme.of(context).colorScheme.primaryContainer,
-                                    child: Icon(
-                                      Icons.book,
-                                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                    ),
-                                  ),
-                                  PopupMenuButton<String>(
-                                    icon: const Icon(Icons.more_vert),
-                                    onSelected: (value) {
-                                      if (value == 'share') {
-                                        SharingService.shareRecipeBook(book);
-                                      } else if (value == 'delete') {
-                                        _deleteBook(book);
-                                      }
-                                    },
-                                    itemBuilder: (context) => [
-                                      const PopupMenuItem(
-                                        value: 'share',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.share),
-                                            SizedBox(width: 8),
-                                            Text('Share Book'),
-                                          ],
-                                        ),
-                                      ),
-                                      const PopupMenuItem(
-                                        value: 'delete',
-                                        child: Row(
-                                          children: [
-                                            Icon(Icons.delete),
-                                            SizedBox(width: 8),
-                                            Text('Delete Book'),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              const Spacer(),
-                              Text(
-                                book.name,
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                book.description.isNotEmpty
-                                    ? book.description
-                                    : 'Recipe collection',
-                                style: Theme.of(context).textTheme.bodySmall,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
+                      CircleAvatar(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        child: Icon(
+                          Icons.eco,
+                          color: Theme.of(context).colorScheme.onPrimary,
                         ),
                       ),
-                    );
-                  },
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'No Waste Kitchen',
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Find recipes based on ingredients you have',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
                 ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _books.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.menu_book, size: 64, color: Colors.grey),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No recipe books found',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ],
+                        ),
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(16),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 16,
+                          mainAxisSpacing: 16,
+                          childAspectRatio: 0.9,
+                        ),
+                        itemCount: _books.length,
+                        itemBuilder: (context, index) {
+                          final book = _books[index];
+                          return Card(
+                            clipBehavior: Clip.antiAlias,
+                            elevation: 2,
+                            child: InkWell(
+                              onTap: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => BookDetailScreen(book: book),
+                                  ),
+                                );
+                                _loadBooks();
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(16.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        CircleAvatar(
+                                          backgroundColor:
+                                              Theme.of(context).colorScheme.primaryContainer,
+                                          child: Icon(
+                                            Icons.book,
+                                            color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                          ),
+                                        ),
+                                        PopupMenuButton<String>(
+                                          icon: const Icon(Icons.more_vert),
+                                          onSelected: (value) {
+                                            if (value == 'share') {
+                                              SharingService.shareRecipeBook(book);
+                                            } else if (value == 'delete') {
+                                              _deleteBook(book);
+                                            }
+                                          },
+                                          itemBuilder: (context) => [
+                                            const PopupMenuItem(
+                                              value: 'share',
+                                              child: Row(
+                                                children: [
+                                                  Icon(Icons.share),
+                                                  SizedBox(width: 8),
+                                                  Text('Share Book'),
+                                                ],
+                                              ),
+                                            ),
+                                            const PopupMenuItem(
+                                              value: 'delete',
+                                              child: Row(
+                                                children: [
+                                                  Icon(Icons.delete),
+                                                  SizedBox(width: 8),
+                                                  Text('Delete Book'),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      book.name,
+                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      book.description.isNotEmpty
+                                          ? book.description
+                                          : 'Recipe collection',
+                                      style: Theme.of(context).textTheme.bodySmall,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showCreateBookDialog,
         icon: const Icon(Icons.add),
