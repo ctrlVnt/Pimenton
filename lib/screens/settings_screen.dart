@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../services/storage_service.dart';
 
+/// Maximum width of the settings content on large screens.
+const double _kMaxContentWidth = 640;
+
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -24,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _loadMealieSettings() async {
     final url = await StorageService.instance.getMealieServerUrl();
     final token = await StorageService.instance.getMealieApiToken();
+    if (!mounted) return;
     setState(() {
       _mealieUrlController.text = url;
       _mealieTokenController.text = token;
@@ -45,6 +49,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
     StorageService.instance.saveThemeMode(mode);
   }
 
+  /// Section title: icon + bold titleLarge (same as "Suggested & Seasonal").
+  Widget _buildSectionHeader(IconData icon, String title) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
+      child: Row(
+        children: [
+          Icon(icon, color: theme.colorScheme.primary),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Card header: colored avatar + title + subtitle (same as the home banners).
+  Widget _buildCardHeader({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color avatarColor,
+    required Color iconColor,
+  }) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        CircleAvatar(
+          backgroundColor: avatarColor,
+          child: Icon(icon, color: iconColor),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(subtitle, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -54,170 +113,147 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('Settings'),
         centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16.0),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              'Appearance',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Card(
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerHigh,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
+      // The scroll view fills the window (so the scrollbar stays at the edge),
+      // while the content inside is centered with a maximum width.
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
             child: Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.palette_outlined,
-                        color: theme.colorScheme.onSurfaceVariant,
+                  // ---------------------------------------------------------
+                  // Appearance
+                  // ---------------------------------------------------------
+                  _buildSectionHeader(Icons.palette_outlined, 'Appearance'),
+                  Card(
+                    elevation: 0,
+                    margin: EdgeInsets.zero,
+                    color: theme.colorScheme.primaryContainer.withOpacity(0.5),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildCardHeader(
+                            icon: Icons.brightness_6_outlined,
+                            title: 'Theme',
+                            subtitle: 'Choose how Pimenton looks',
+                            avatarColor: theme.colorScheme.primary,
+                            iconColor: theme.colorScheme.onPrimary,
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<ThemeMode>(
+                              segments: const [
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.system,
+                                  label: Text('System'),
+                                  icon: Icon(Icons.brightness_auto),
+                                ),
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.light,
+                                  label: Text('Light'),
+                                  icon: Icon(Icons.light_mode),
+                                ),
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.dark,
+                                  label: Text('Dark'),
+                                  icon: Icon(Icons.dark_mode),
+                                ),
+                              ],
+                              selected: {_selectedThemeMode},
+                              onSelectionChanged: (Set<ThemeMode> newSelection) {
+                                _updateThemeMode(newSelection.first);
+                              },
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Theme',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: SegmentedButton<ThemeMode>(
-                      segments: const [
-                        ButtonSegment<ThemeMode>(
-                          value: ThemeMode.system,
-                          label: Text('System'),
-                          icon: Icon(Icons.brightness_auto),
-                        ),
-                        ButtonSegment<ThemeMode>(
-                          value: ThemeMode.light,
-                          label: Text('Light'),
-                          icon: Icon(Icons.light_mode),
-                        ),
-                        ButtonSegment<ThemeMode>(
-                          value: ThemeMode.dark,
-                          label: Text('Dark'),
-                          icon: Icon(Icons.dark_mode),
-                        ),
-                      ],
-                      selected: {_selectedThemeMode},
-                      onSelectionChanged: (Set<ThemeMode> newSelection) {
-                        _updateThemeMode(newSelection.first);
-                      },
+                  const SizedBox(height: 24),
+
+                  // ---------------------------------------------------------
+                  // Integrations
+                  // ---------------------------------------------------------
+                  _buildSectionHeader(Icons.extension_outlined, 'Integrations'),
+                  Card(
+                    elevation: 0,
+                    margin: EdgeInsets.zero,
+                    color: theme.colorScheme.tertiaryContainer.withOpacity(0.5),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildCardHeader(
+                            icon: Icons.dns,
+                            title: 'Mealie Server',
+                            subtitle: 'Sync your recipes with your self-hosted Mealie server',
+                            avatarColor: theme.colorScheme.tertiary,
+                            iconColor: theme.colorScheme.onTertiary,
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _mealieUrlController,
+                            decoration: const InputDecoration(
+                              labelText: 'Server URL',
+                              hintText: 'https://mealie.local',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (val) {
+                              StorageService.instance.saveMealieServerUrl(val);
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _mealieTokenController,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'API Token (Optional)',
+                              border: OutlineInputBorder(),
+                              isDense: true,
+                            ),
+                            onChanged: (val) {
+                              StorageService.instance.saveMealieApiToken(val);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // ---------------------------------------------------------
+                  // About
+                  // ---------------------------------------------------------
+                  _buildSectionHeader(Icons.info_outline, 'About'),
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    elevation: 2,
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: _buildCardHeader(
+                        icon: Icons.restaurant_menu,
+                        title: 'Pimenton',
+                        subtitle: 'Version 1.0.0',
+                        avatarColor: theme.colorScheme.primaryContainer,
+                        iconColor: theme.colorScheme.onPrimaryContainer,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              'Integrations',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Card(
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerHigh,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.dns_outlined,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Mealie Server',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _mealieUrlController,
-                    decoration: const InputDecoration(
-                      labelText: 'Server URL',
-                      hintText: 'https://mealie.local',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onChanged: (val) {
-                      StorageService.instance.saveMealieServerUrl(val);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: _mealieTokenController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'API Token (Optional)',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onChanged: (val) {
-                      StorageService.instance.saveMealieApiToken(val);
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              'About',
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Card(
-            elevation: 0,
-            color: theme.colorScheme.surfaceContainerHigh,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: ListTile(
-              leading: Icon(
-                Icons.info_outline,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              title: const Text('Pimenton'),
-              subtitle: const Text('Version 1.0.0'),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

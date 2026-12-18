@@ -9,6 +9,18 @@ import 'recipe_detail_screen.dart';
 import 'recipe_edit_screen.dart';
 import 'web_import_screen.dart';
 
+/// Maximum width of the whole page content on large screens.
+const double _kMaxContentWidth = 1100;
+
+/// Maximum width of the banner card and the search field.
+const double _kMaxBannerWidth = 640;
+
+/// Maximum width of a recipe card in the grid.
+const double _kMaxRecipeCardWidth = 240;
+
+/// Fixed height of a recipe card in the grid.
+const double _kRecipeCardHeight = 240;
+
 class BookDetailScreen extends StatefulWidget {
   final RecipeBook book;
 
@@ -34,6 +46,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       _isLoading = true;
     });
     final list = await StorageService.instance.getRecipesForBook(widget.book.id);
+    if (!mounted) return;
     setState(() {
       _recipes = list;
       _isLoading = false;
@@ -70,6 +83,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     _loadRecipes();
   }
 
+  // ---------------------------------------------------------------------------
+  // Dialogs
+  // ---------------------------------------------------------------------------
+
   void _showMealieImportDialog() async {
     final serverUrlController = TextEditingController(
       text: await StorageService.instance.getMealieServerUrl(),
@@ -90,15 +107,16 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.dns, color: Colors.deepOrange),
-                  SizedBox(width: 8),
-                  Text('Import from Mealie'),
+                  Icon(Icons.dns, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  const Text('Import from Mealie'),
                 ],
               ),
               content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.85,
+                // 85% of the screen on phones, never wider than 480 on desktop.
+                width: (MediaQuery.of(context).size.width * 0.85).clamp(0.0, 480.0),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -170,178 +188,81 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               actions: isImporting
                   ? []
                   : [
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialogCtx),
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton.tonal(
-                        onPressed: () async {
-                          final serverUrl = serverUrlController.text.trim();
-                          final apiToken = apiTokenController.text.trim();
-                          final slug = recipeSlugController.text.trim();
-
-                          if (serverUrl.isEmpty) {
-                            setDialogState(() {
-                              statusMessage = 'Please enter a valid Mealie Server URL.';
-                            });
-                            return;
-                          }
-
-                          await StorageService.instance.saveMealieServerUrl(serverUrl);
-                          await StorageService.instance.saveMealieApiToken(apiToken);
-
-                          setDialogState(() {
-                            isImporting = true;
-                            statusMessage = 'Fetching from Mealie...';
-                          });
-
-                          if (slug.isNotEmpty) {
-                            final recipe = await MealieService.fetchFromMealieUrl(
-                              serverUrl: serverUrl,
-                              recipeSlugOrId: slug,
-                              apiToken: apiToken,
-                              targetBookId: widget.book.id,
-                            );
-                            if (recipe != null) {
-                              await StorageService.instance.saveRecipe(recipe);
-                              if (!mounted) return;
-                              Navigator.pop(dialogCtx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Imported "${recipe.title}" from Mealie!')),
-                              );
-                              _loadRecipes();
-                            } else {
-                              setDialogState(() {
-                                isImporting = false;
-                                statusMessage = 'Could not find or parse recipe "$slug". Check URL and Token.';
-                              });
-                            }
-                          } else {
-                            final recipes = await MealieService.fetchAllFromMealieServer(
-                              serverUrl: serverUrl,
-                              apiToken: apiToken,
-                              targetBookId: widget.book.id,
-                            );
-                            if (recipes.isNotEmpty) {
-                              for (var r in recipes) {
-                                await StorageService.instance.saveRecipe(r);
-                              }
-                              if (!mounted) return;
-                              Navigator.pop(dialogCtx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Imported ${recipes.length} recipe(s) from Mealie!')),
-                              );
-                              _loadRecipes();
-                            } else {
-                              setDialogState(() {
-                                isImporting = false;
-                                statusMessage = 'No recipes found or connection failed. Check URL & Token.';
-                              });
-                            }
-                          }
-                        },
-                        child: const Text('Import'),
-                      ),
-                    ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _showAddRecipeOptions() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: const Text('Cancel'),
                 ),
-                Text(
-                  'Add Recipe',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.edit,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-                  title: const Text('Add Manually'),
-                  subtitle: const Text('Create a new recipe from scratch'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _openCreateRecipe();
+                FilledButton(
+                  onPressed: () async {
+                    final serverUrl = serverUrlController.text.trim();
+                    final apiToken = apiTokenController.text.trim();
+                    final slug = recipeSlugController.text.trim();
+
+                    if (serverUrl.isEmpty) {
+                      setDialogState(() {
+                        statusMessage = 'Please enter a valid Mealie Server URL.';
+                      });
+                      return;
+                    }
+
+                    await StorageService.instance.saveMealieServerUrl(serverUrl);
+                    await StorageService.instance.saveMealieApiToken(apiToken);
+
+                    setDialogState(() {
+                      isImporting = true;
+                      statusMessage = 'Fetching from Mealie...';
+                    });
+
+                    if (slug.isNotEmpty) {
+                      final recipe = await MealieService.fetchFromMealieUrl(
+                        serverUrl: serverUrl,
+                        recipeSlugOrId: slug,
+                        apiToken: apiToken,
+                        targetBookId: widget.book.id,
+                      );
+                      if (recipe != null) {
+                        await StorageService.instance.saveRecipe(recipe);
+                        if (!mounted) return;
+                        Navigator.pop(dialogCtx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Imported "${recipe.title}" from Mealie!')),
+                        );
+                        _loadRecipes();
+                      } else {
+                        setDialogState(() {
+                          isImporting = false;
+                          statusMessage = 'Could not find or parse recipe "$slug". Check URL and Token.';
+                        });
+                      }
+                    } else {
+                      final recipes = await MealieService.fetchAllFromMealieServer(
+                        serverUrl: serverUrl,
+                        apiToken: apiToken,
+                        targetBookId: widget.book.id,
+                      );
+                      if (recipes.isNotEmpty) {
+                        for (var r in recipes) {
+                          await StorageService.instance.saveRecipe(r);
+                        }
+                        if (!mounted) return;
+                        Navigator.pop(dialogCtx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Imported ${recipes.length} recipe(s) from Mealie!')),
+                        );
+                        _loadRecipes();
+                      } else {
+                        setDialogState(() {
+                          isImporting = false;
+                          statusMessage = 'No recipes found or connection failed. Check URL & Token.';
+                        });
+                      }
+                    }
                   },
-                ),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                    child: Icon(
-                      Icons.language,
-                      color: Theme.of(context).colorScheme.onSecondaryContainer,
-                    ),
-                  ),
-                  title: const Text('Import from Web'),
-                  subtitle: const Text('Search and extract recipe from website'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _openWebImport();
-                  },
-                ),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
-                    child: Icon(
-                      Icons.file_open,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  title: const Text('Import File'),
-                  subtitle: const Text('Import .json or .paprika file'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _importFiles();
-                  },
-                ),
-                ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
-                    child: Icon(
-                      Icons.dns,
-                      color: Theme.of(context).colorScheme.onTertiaryContainer,
-                    ),
-                  ),
-                  title: const Text('Import from Mealie'),
-                  subtitle: const Text('Connect to self-hosted Mealie instance'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _showMealieImportDialog();
-                  },
+                  child: const Text('Import'),
                 ),
               ],
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -366,15 +287,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.dns, color: Colors.deepOrange),
-                  SizedBox(width: 8),
-                  Text('Export Book to Mealie'),
+                  Icon(Icons.dns, color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  const Text('Export Book to Mealie'),
                 ],
               ),
               content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.85,
+                width: (MediaQuery.of(context).size.width * 0.85).clamp(0.0, 480.0),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -424,48 +345,48 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               actions: isExporting
                   ? []
                   : [
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialogCtx),
-                        child: const Text('Cancel'),
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final serverUrl = serverUrlController.text.trim();
+                    final apiToken = apiTokenController.text.trim();
+
+                    if (serverUrl.isEmpty) {
+                      setDialogState(() {
+                        statusMessage = 'Please enter a valid Mealie Server URL.';
+                      });
+                      return;
+                    }
+
+                    await StorageService.instance.saveMealieServerUrl(serverUrl);
+                    await StorageService.instance.saveMealieApiToken(apiToken);
+
+                    setDialogState(() {
+                      isExporting = true;
+                      statusMessage = 'Exporting ${_recipes.length} recipes to Mealie...';
+                    });
+
+                    final count = await MealieService.exportBookToMealie(
+                      recipes: _recipes,
+                      serverUrl: serverUrl,
+                      apiToken: apiToken,
+                    );
+
+                    if (!mounted) return;
+                    Navigator.pop(dialogCtx);
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Successfully exported $count / ${_recipes.length} recipe(s) to Mealie!'),
                       ),
-                      FilledButton(
-                        onPressed: () async {
-                          final serverUrl = serverUrlController.text.trim();
-                          final apiToken = apiTokenController.text.trim();
-
-                          if (serverUrl.isEmpty) {
-                            setDialogState(() {
-                              statusMessage = 'Please enter a valid Mealie Server URL.';
-                            });
-                            return;
-                          }
-
-                          await StorageService.instance.saveMealieServerUrl(serverUrl);
-                          await StorageService.instance.saveMealieApiToken(apiToken);
-
-                          setDialogState(() {
-                            isExporting = true;
-                            statusMessage = 'Exporting ${_recipes.length} recipes to Mealie...';
-                          });
-
-                          final count = await MealieService.exportBookToMealie(
-                            recipes: _recipes,
-                            serverUrl: serverUrl,
-                            apiToken: apiToken,
-                          );
-
-                          if (!mounted) return;
-                          Navigator.pop(dialogCtx);
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Successfully exported $count / ${_recipes.length} recipe(s) to Mealie!'),
-                            ),
-                          );
-                        },
-                        child: const Text('Export All'),
-                      ),
-                    ],
+                    );
+                  },
+                  child: const Text('Export All'),
+                ),
+              ],
             );
           },
         );
@@ -473,8 +394,292 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     );
   }
 
+  void _showAddRecipeOptions() {
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      // On desktop the sheet stays a readable column instead of full width.
+      constraints: const BoxConstraints(maxWidth: 640),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        final scheme = Theme.of(context).colorScheme;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Text(
+                'Add Recipe',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(Icons.edit, color: scheme.onPrimaryContainer),
+                ),
+                title: const Text('Add Manually'),
+                subtitle: const Text('Create a new recipe from scratch'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openCreateRecipe();
+                },
+              ),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: scheme.secondaryContainer,
+                  child: Icon(Icons.language, color: scheme.onSecondaryContainer),
+                ),
+                title: const Text('Import from Web'),
+                subtitle: const Text('Search and extract recipe from website'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openWebImport();
+                },
+              ),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  child: Icon(Icons.file_open, color: scheme.onSurfaceVariant),
+                ),
+                title: const Text('Import File'),
+                subtitle: const Text('Import .json or .paprika file'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _importFiles();
+                },
+              ),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: scheme.tertiaryContainer,
+                  child: Icon(Icons.dns, color: scheme.onTertiaryContainer),
+                ),
+                title: const Text('Import from Mealie'),
+                subtitle: const Text('Connect to self-hosted Mealie instance'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showMealieImportDialog();
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // UI building blocks
+  // ---------------------------------------------------------------------------
+
+  /// Banner card with the book info (same look as the home banners).
+  Widget _buildBookBanner() {
+    final theme = Theme.of(context);
+    final count = _recipes.length;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kMaxBannerWidth),
+        child: Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          color: theme.colorScheme.primaryContainer.withOpacity(0.5),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: theme.colorScheme.primary,
+                  child: Icon(
+                    Icons.book,
+                    color: theme.colorScheme.onPrimary,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.book.name,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.book.description.isNotEmpty
+                            ? widget.book.description
+                            : 'Recipe collection',
+                        style: theme.textTheme.bodySmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                if (!_isLoading) ...[
+                  const SizedBox(width: 12),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$count',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      Text(
+                        count == 1 ? 'recipe' : 'recipes',
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _kMaxBannerWidth),
+        child: TextField(
+          decoration: InputDecoration(
+            hintText: 'Search recipes...',
+            prefixIcon: const Icon(Icons.search),
+            isDense: true,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onChanged: (val) {
+            setState(() {
+              _searchQuery = val;
+            });
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.restaurant_menu, size: 64, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text(
+              'No recipes found',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecipeCard(Recipe recipe) {
+    final theme = Theme.of(context);
+    final placeholderColor = theme.colorScheme.surfaceContainerHighest;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      elevation: 2,
+      margin: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () async {
+          final res = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => RecipeDetailScreen(recipe: recipe),
+            ),
+          );
+          if (res == true) _loadRecipes();
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: recipe.imageUrl.isNotEmpty
+                  ? CachedNetworkImage(
+                imageUrl: recipe.imageUrl,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                errorWidget: (_, __, ___) => Container(
+                  color: placeholderColor,
+                  child: const Center(child: Icon(Icons.fastfood, size: 36)),
+                ),
+              )
+                  : Container(
+                color: placeholderColor,
+                child: const Center(child: Icon(Icons.restaurant, size: 36)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(10.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    recipe.title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    recipe.description.isNotEmpty
+                        ? recipe.description
+                        : '${recipe.ingredients.length} ingredients',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Build
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final filteredRecipes = _recipes
         .where((r) => r.title.toLowerCase().contains(_searchQuery.toLowerCase()))
         .toList();
@@ -490,86 +695,71 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search recipes...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+      // The scroll view fills the window (so the scrollbar stays at the edge),
+      // while the content is centered with a maximum width via side padding.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final side = ((constraints.maxWidth - _kMaxContentWidth) / 2)
+              .clamp(0.0, double.infinity) +
+              16.0;
+
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(side, 12, side, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildBookBanner(),
+                      const SizedBox(height: 12),
+                      _buildSearchField(),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          Icon(Icons.menu_book, color: theme.colorScheme.primary),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Recipes',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
                 ),
               ),
-              onChanged: (val) {
-                setState(() {
-                  _searchQuery = val;
-                });
-              },
-            ),
-          ),
-          Expanded(
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : filteredRecipes.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.restaurant_menu, size: 64, color: Colors.grey),
-                            const SizedBox(height: 12),
-                            Text(
-                              'No recipes found',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: filteredRecipes.length,
-                        itemBuilder: (context, index) {
-                          final recipe = filteredRecipes[index];
-                          return Card(
-                            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            child: ListTile(
-                              leading: recipe.imageUrl.isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: CachedNetworkImage(
-                                        imageUrl: recipe.imageUrl,
-                                        width: 50,
-                                        height: 50,
-                                        fit: BoxFit.cover,
-                                        errorWidget: (_, __, ___) =>
-                                            const Icon(Icons.fastfood),
-                                      ),
-                                    )
-                                  : const CircleAvatar(child: Icon(Icons.restaurant)),
-                              title: Text(recipe.title),
-                              subtitle: Text(
-                                recipe.description.isNotEmpty
-                                    ? recipe.description
-                                    : '${recipe.ingredients.length} ingredients',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () async {
-                                final res = await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => RecipeDetailScreen(recipe: recipe),
-                                  ),
-                                );
-                                if (res == true) _loadRecipes();
-                              },
-                            ),
-                          );
-                        },
-                      ),
-          ),
-        ],
+              if (_isLoading)
+                const SliverToBoxAdapter(
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (filteredRecipes.isEmpty)
+                SliverToBoxAdapter(child: _buildEmptyState())
+              else
+                SliverPadding(
+                  // Bottom padding leaves room for the floating action button.
+                  padding: EdgeInsets.fromLTRB(side, 8, side, 80),
+                  // Cards never grow beyond _kMaxRecipeCardWidth: on wide
+                  // screens the grid adds columns instead of stretching.
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: _kMaxRecipeCardWidth,
+                      mainAxisExtent: _kRecipeCardHeight,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                          (context, index) => _buildRecipeCard(filteredRecipes[index]),
+                      childCount: filteredRecipes.length,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddRecipeOptions,

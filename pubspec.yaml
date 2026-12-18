@@ -23,6 +23,7 @@ dependencies:
   flutter_launcher_icons: ^0.14.4
   cached_network_image: ^4.0.7
   image_picker: ^1.2.4
+  google_fonts: ^9.0.0
 
 dev_dependencies:
   flutter_test:

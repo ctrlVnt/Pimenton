@@ -12,6 +12,19 @@ import 'recipe_detail_screen.dart';
 import 'recipe_edit_screen.dart';
 import 'settings_screen.dart';
 import 'web_import_screen.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// Maximum width of the whole page content on large screens.
+const double _kMaxContentWidth = 1100;
+
+/// Maximum width of the banner cards (Mealie, No Waste Kitchen).
+const double _kMaxBannerWidth = 640;
+
+/// Maximum width of a recipe book card in the grid.
+const double _kMaxBookCardWidth = 280;
+
+/// Fixed height of a recipe book card in the grid.
+const double _kBookCardHeight = 190;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({Key? key}) : super(key: key);
@@ -62,7 +75,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _selectedSuggestedCategory = category;
     });
     final suggestions =
-        await SuggestedRecipesService.fetchSuggestedRecipes(categoryFilter: category);
+    await SuggestedRecipesService.fetchSuggestedRecipes(categoryFilter: category);
     if (!mounted) return;
     setState(() {
       _suggestedRecipes = suggestions;
@@ -157,12 +170,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     onChanged: isImporting
                         ? null
                         : (val) {
-                            if (val != null) {
-                              setDialogState(() {
-                                selectedBookId = val;
-                              });
-                            }
-                          },
+                      if (val != null) {
+                        setDialogState(() {
+                          selectedBookId = val;
+                        });
+                      }
+                    },
                   ),
                   if (isImporting) ...[
                     const SizedBox(height: 20),
@@ -181,53 +194,53 @@ class _HomeScreenState extends State<HomeScreen> {
               actions: isImporting
                   ? []
                   : [
-                      TextButton(
-                        onPressed: () => Navigator.pop(dialogCtx),
-                        child: const Text('Cancel'),
-                      ),
-                      FilledButton(
-                        onPressed: () async {
-                          setDialogState(() {
-                            isImporting = true;
-                          });
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    setDialogState(() {
+                      isImporting = true;
+                    });
 
-                          final recipe = await RecipeParserService.fetchAndParseUrl(url, selectedBookId);
+                    final recipe = await RecipeParserService.fetchAndParseUrl(url, selectedBookId);
 
-                          if (!mounted) return;
-                          Navigator.pop(dialogCtx);
+                    if (!mounted) return;
+                    Navigator.pop(dialogCtx);
 
-                          if (recipe != null) {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => RecipeEditScreen(
-                                  bookId: selectedBookId,
-                                  initialRecipe: recipe,
-                                ),
-                              ),
-                            );
-                            _loadBooks();
-                          } else {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Could not automatically scrape recipe. Opening web import...'),
-                              ),
-                            );
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => WebImportScreen(
-                                  bookId: selectedBookId,
-                                  initialUrl: url,
-                                ),
-                              ),
-                            );
-                            _loadBooks();
-                          }
-                        },
-                        child: const Text('Import Recipe'),
-                      ),
-                    ],
+                    if (recipe != null) {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => RecipeEditScreen(
+                            bookId: selectedBookId,
+                            initialRecipe: recipe,
+                          ),
+                        ),
+                      );
+                      _loadBooks();
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Could not automatically scrape recipe. Opening web import...'),
+                        ),
+                      );
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => WebImportScreen(
+                            bookId: selectedBookId,
+                            initialUrl: url,
+                          ),
+                        ),
+                      );
+                      _loadBooks();
+                    }
+                  },
+                  child: const Text('Import Recipe'),
+                ),
+              ],
             );
           },
         );
@@ -346,7 +359,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               content: SizedBox(
-                width: MediaQuery.of(context).size.width * 0.85,
+                // 85% of the screen on phones, never wider than 480 on desktop.
+                width: (MediaQuery.of(context).size.width * 0.85).clamp(0.0, 480.0),
                 child: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -370,19 +384,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Text('All Recipe Books'),
                           ),
                           ..._books.map((b) => DropdownMenuItem(
-                                value: b.id,
-                                child: Text(b.name),
-                              )),
+                            value: b.id,
+                            child: Text(b.name),
+                          )),
                         ],
                         onChanged: isSearching
                             ? null
                             : (val) {
-                                if (val != null) {
-                                  setStateDialog(() {
-                                    selectedBookId = val;
-                                  });
-                                }
-                              },
+                          if (val != null) {
+                            setStateDialog(() {
+                              selectedBookId = val;
+                            });
+                          }
+                        },
                       ),
                       const SizedBox(height: 12),
                       const Text(
@@ -405,83 +419,83 @@ class _HomeScreenState extends State<HomeScreen> {
                           onPressed: isSearching
                               ? null
                               : () async {
-                                  final input = ingredientController.text.trim();
-                                  if (input.isEmpty) return;
+                            final input = ingredientController.text.trim();
+                            if (input.isEmpty) return;
 
-                                  setStateDialog(() {
-                                    isSearching = true;
-                                  });
+                            setStateDialog(() {
+                              isSearching = true;
+                            });
 
-                                  List<String> queryTerms = input
-                                      .split(RegExp(r'[,;\n]'))
-                                      .map((e) => e.trim().toLowerCase())
-                                      .where((e) => e.isNotEmpty)
-                                      .toList();
-                                  if (queryTerms.length == 1 && queryTerms.first.contains(' ')) {
-                                    queryTerms = queryTerms.first
-                                        .split(RegExp(r'\s+'))
-                                        .map((e) => e.trim().toLowerCase())
-                                        .where((e) => e.isNotEmpty)
-                                        .toList();
-                                  }
+                            List<String> queryTerms = input
+                                .split(RegExp(r'[,;\n]'))
+                                .map((e) => e.trim().toLowerCase())
+                                .where((e) => e.isNotEmpty)
+                                .toList();
+                            if (queryTerms.length == 1 && queryTerms.first.contains(' ')) {
+                              queryTerms = queryTerms.first
+                                  .split(RegExp(r'\s+'))
+                                  .map((e) => e.trim().toLowerCase())
+                                  .where((e) => e.isNotEmpty)
+                                  .toList();
+                            }
 
-                                  final allRecipes = await StorageService.instance.getRecipes();
-                                  final allBooks = await StorageService.instance.getBooks();
-                                  final bookMap = {for (var b in allBooks) b.id: b.name};
+                            final allRecipes = await StorageService.instance.getRecipes();
+                            final allBooks = await StorageService.instance.getBooks();
+                            final bookMap = {for (var b in allBooks) b.id: b.name};
 
-                                  final targetRecipes = selectedBookId == 'all'
-                                      ? allRecipes
-                                      : allRecipes.where((r) => r.bookId == selectedBookId).toList();
+                            final targetRecipes = selectedBookId == 'all'
+                                ? allRecipes
+                                : allRecipes.where((r) => r.bookId == selectedBookId).toList();
 
-                                  final results = <_RecipeSearchResult>[];
+                            final results = <_RecipeSearchResult>[];
 
-                                  for (final recipe in targetRecipes) {
-                                    final ingredientsText = recipe.ingredients.join(' ').toLowerCase();
-                                    final titleText = recipe.title.toLowerCase();
-                                    final descText = recipe.description.toLowerCase();
-                                    final instText = recipe.instructions.join(' ').toLowerCase();
+                            for (final recipe in targetRecipes) {
+                              final ingredientsText = recipe.ingredients.join(' ').toLowerCase();
+                              final titleText = recipe.title.toLowerCase();
+                              final descText = recipe.description.toLowerCase();
+                              final instText = recipe.instructions.join(' ').toLowerCase();
 
-                                    final matchedIngredients = queryTerms
-                                        .where((t) => ingredientsText.contains(t))
-                                        .toList();
-                                    final matchedOther = queryTerms
-                                        .where((t) =>
-                                            !matchedIngredients.contains(t) &&
-                                            (titleText.contains(t) ||
-                                                descText.contains(t) ||
-                                                instText.contains(t)))
-                                        .toList();
+                              final matchedIngredients = queryTerms
+                                  .where((t) => ingredientsText.contains(t))
+                                  .toList();
+                              final matchedOther = queryTerms
+                                  .where((t) =>
+                              !matchedIngredients.contains(t) &&
+                                  (titleText.contains(t) ||
+                                      descText.contains(t) ||
+                                      instText.contains(t)))
+                                  .toList();
 
-                                    final allMatches = [...matchedIngredients, ...matchedOther];
+                              final allMatches = [...matchedIngredients, ...matchedOther];
 
-                                    if (allMatches.isNotEmpty) {
-                                      results.add(_RecipeSearchResult(
-                                        recipe: recipe,
-                                        bookName: bookMap[recipe.bookId] ?? 'Unknown Book',
-                                        matchedTerms: allMatches,
-                                        ingredientMatchCount: matchedIngredients.length,
-                                      ));
-                                    }
-                                  }
+                              if (allMatches.isNotEmpty) {
+                                results.add(_RecipeSearchResult(
+                                  recipe: recipe,
+                                  bookName: bookMap[recipe.bookId] ?? 'Unknown Book',
+                                  matchedTerms: allMatches,
+                                  ingredientMatchCount: matchedIngredients.length,
+                                ));
+                              }
+                            }
 
-                                  results.sort((a, b) {
-                                    final compIng = b.ingredientMatchCount.compareTo(a.ingredientMatchCount);
-                                    if (compIng != 0) return compIng;
-                                    return b.matchedTerms.length.compareTo(a.matchedTerms.length);
-                                  });
+                            results.sort((a, b) {
+                              final compIng = b.ingredientMatchCount.compareTo(a.ingredientMatchCount);
+                              if (compIng != 0) return compIng;
+                              return b.matchedTerms.length.compareTo(a.matchedTerms.length);
+                            });
 
-                                  setStateDialog(() {
-                                    matchingResults = results;
-                                    hasSearched = true;
-                                    isSearching = false;
-                                  });
-                                },
+                            setStateDialog(() {
+                              matchingResults = results;
+                              hasSearched = true;
+                              isSearching = false;
+                            });
+                          },
                           child: isSearching
                               ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                               : const Text('Find Recipes'),
                         ),
                       ),
@@ -496,54 +510,54 @@ class _HomeScreenState extends State<HomeScreen> {
                           height: 200,
                           child: matchingResults.isEmpty
                               ? const Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.all(16.0),
-                                    child: Text(
-                                      'No recipes found matching your ingredients.',
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                )
+                            child: Padding(
+                              padding: EdgeInsets.all(16.0),
+                              child: Text(
+                                'No recipes found matching your ingredients.',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          )
                               : ListView.builder(
-                                  itemCount: matchingResults.length,
-                                  itemBuilder: (context, index) {
-                                    final res = matchingResults[index];
-                                    return ListTile(
-                                      contentPadding: EdgeInsets.zero,
-                                      dense: true,
-                                      leading: CircleAvatar(
-                                        radius: 16,
-                                        backgroundColor:
-                                            Theme.of(context).colorScheme.primaryContainer,
-                                        child: Icon(
-                                          Icons.menu_book,
-                                          size: 16,
-                                          color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                        ),
-                                      ),
-                                      title: Text(
-                                        res.recipe.title,
-                                        style: const TextStyle(fontWeight: FontWeight.w600),
-                                      ),
-                                      subtitle: Text(
-                                        'Book: ${res.bookName}\nMatches: ${res.matchedTerms.join(', ')}',
-                                        style: Theme.of(context).textTheme.bodySmall,
-                                      ),
-                                      isThreeLine: true,
-                                      trailing: const Icon(Icons.chevron_right, size: 18),
-                                      onTap: () {
-                                        Navigator.pop(ctx);
-                                        Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (context) =>
-                                                RecipeDetailScreen(recipe: res.recipe),
-                                          ),
-                                        );
-                                      },
-                                    );
-                                  },
+                            itemCount: matchingResults.length,
+                            itemBuilder: (context, index) {
+                              final res = matchingResults[index];
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                leading: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor:
+                                  Theme.of(context).colorScheme.primaryContainer,
+                                  child: Icon(
+                                    Icons.menu_book,
+                                    size: 16,
+                                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                  ),
                                 ),
+                                title: Text(
+                                  res.recipe.title,
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                subtitle: Text(
+                                  'Book: ${res.bookName}\nMatches: ${res.matchedTerms.join(', ')}',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                                isThreeLine: true,
+                                trailing: const Icon(Icons.chevron_right, size: 18),
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          RecipeDetailScreen(recipe: res.recipe),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
                         ),
                       ],
                     ],
@@ -641,6 +655,8 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      // On desktop the sheet stays a readable column instead of full width.
+      constraints: const BoxConstraints(maxWidth: 640),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -704,28 +720,28 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   recipe.title,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 if (recipe.description.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
                     recipe.description,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
                 const SizedBox(height: 20),
                 Text(
                   'Ingredients',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ...recipe.ingredients.map(
-                  (ing) => Padding(
+                      (ing) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2.0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -740,12 +756,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 Text(
                   'Instructions',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 ...recipe.instructions.asMap().entries.map(
-                  (entry) => Padding(
+                      (entry) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4.0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -786,7 +802,15 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Recipe Books'),
+        title: Text(
+          'Pimenton',
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.5,
+            color: Colors.white, // viene sostituito dal gradiente
+          ),
+        ),
         centerTitle: true,
         actions: [
           IconButton(
@@ -803,365 +827,388 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+      // The scroll view fills the window (so the scrollbar stays at the edge),
+      // while the content inside is centered with a maximum width.
       body: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 80),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_showMealieBanner)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Card(
-                  elevation: 0,
-                  color: Theme.of(context).colorScheme.tertiaryContainer.withOpacity(0.5),
-                  child: Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.tertiary,
-                          child: Icon(
-                            Icons.dns,
-                            color: Theme.of(context).colorScheme.onTertiary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Connect to Mealie',
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Sync your recipes with your self-hosted Mealie server',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const SettingsScreen(),
-                              ),
-                            );
-                            _checkMealieBannerStatus();
-                            _loadBooks();
-                          },
-                          child: const Text('Connect'),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          onPressed: _dismissMealieBanner,
-                          tooltip: 'Dismiss',
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Card(
-                elevation: 0,
-                color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.5),
-                child: InkWell(
-                  onTap: _showNoWasteDialog,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          child: Icon(
-                            Icons.eco,
-                            color: Theme.of(context).colorScheme.onPrimary,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'No Waste Kitchen',
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Find recipes based on ingredients you have',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Row(
-                children: [
-                  Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Suggested & Seasonal',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: ['All', 'Weekly Special', 'Seasonal', 'Quick & Easy'].map((cat) {
-                  final isSelected = _selectedSuggestedCategory == cat;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: FilterChip(
-                      selected: isSelected,
-                      label: Text(cat),
-                      onSelected: (_) => _loadSuggestedRecipes(cat),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 220,
-              child: _isSuggestedLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _suggestedRecipes.isEmpty
-                      ? const Center(child: Text('No suggested recipes available.'))
-                      : ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: _suggestedRecipes.length,
-                          itemBuilder: (context, index) {
-                            final recipe = _suggestedRecipes[index];
-                            return Container(
-                              width: 170,
-                              margin: const EdgeInsets.only(right: 12),
-                              child: Card(
-                                clipBehavior: Clip.antiAlias,
-                                elevation: 2,
-                                child: InkWell(
-                                  onTap: () => _showSuggestedRecipeDetail(recipe),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _kMaxContentWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_showMealieBanner)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: _kMaxBannerWidth),
+                        child: Card(
+                          elevation: 0,
+                          color: Theme.of(context).colorScheme.tertiaryContainer.withOpacity(0.5),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12.0),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: Theme.of(context).colorScheme.tertiary,
+                                  child: Icon(
+                                    Icons.dns,
+                                    color: Theme.of(context).colorScheme.onTertiary,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: recipe.imageUrl.isNotEmpty
-                                            ? CachedNetworkImage(
-                                                imageUrl: recipe.imageUrl,
-                                                fit: BoxFit.cover,
-                                                width: double.infinity,
-                                                errorWidget: (context, url, error) => Container(
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .surfaceContainerHighest,
-                                                  child: const Icon(Icons.restaurant),
-                                                ),
-                                              )
-                                            : Container(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .surfaceContainerHighest,
-                                                child: const Center(
-                                                  child: Icon(Icons.restaurant, size: 36),
-                                                ),
-                                              ),
+                                      Text(
+                                        'Connect to Mealie',
+                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
-                                      Padding(
-                                        padding: const EdgeInsets.all(10.0),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Sync your recipes with your self-hosted Mealie server',
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => const SettingsScreen(),
+                                      ),
+                                    );
+                                    _checkMealieBannerStatus();
+                                    _loadBooks();
+                                  },
+                                  child: const Text('Connect'),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.close, size: 18),
+                                  onPressed: _dismissMealieBanner,
+                                  tooltip: 'Dismiss',
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _kMaxBannerWidth),
+                      child: Card(
+                        elevation: 0,
+                        color: Theme.of(context).colorScheme.primaryContainer.withOpacity(0.5),
+                        child: InkWell(
+                          onTap: _showNoWasteDialog,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                  child: Icon(
+                                    Icons.eco,
+                                    color: Theme.of(context).colorScheme.onPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'No Waste Kitchen',
+                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Find recipes based on ingredients you have',
+                                        style: Theme.of(context).textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Row(
+                    children: [
+                      Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Suggested & Seasonal',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: ['All', 'Weekly Special', 'Seasonal', 'Quick & Easy'].map((cat) {
+                      final isSelected = _selectedSuggestedCategory == cat;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: FilterChip(
+                          selected: isSelected,
+                          label: Text(cat),
+                          onSelected: (_) => _loadSuggestedRecipes(cat),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 220,
+                  child: _isSuggestedLoading
+                      ? const Center(child: CircularProgressIndicator())
+                      : _suggestedRecipes.isEmpty
+                      ? const Center(child: Text('No suggested recipes available.'))
+                      : ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: _suggestedRecipes.length,
+                    itemBuilder: (context, index) {
+                      final recipe = _suggestedRecipes[index];
+                      return Container(
+                        width: 170,
+                        margin: const EdgeInsets.only(right: 12),
+                        child: Card(
+                          clipBehavior: Clip.antiAlias,
+                          elevation: 2,
+                          child: InkWell(
+                            onTap: () => _showSuggestedRecipeDetail(recipe),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: recipe.imageUrl.isNotEmpty
+                                      ? CachedNetworkImage(
+                                    imageUrl: recipe.imageUrl,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    errorWidget: (context, url, error) => Container(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .surfaceContainerHighest,
+                                      child: const Icon(Icons.restaurant),
+                                    ),
+                                  )
+                                      : Container(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    child: const Center(
+                                      child: Icon(Icons.restaurant, size: 36),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(10.0),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        recipe.category,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .labelSmall
+                                            ?.copyWith(
+                                          color: Theme.of(context).colorScheme.primary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        recipe.title,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Text(
+                    'My Recipe Books',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _books.isEmpty
+                    ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.menu_book, size: 64, color: Colors.grey),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No recipe books found',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+                    : GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  // Cards never grow beyond _kMaxBookCardWidth: on wide
+                  // screens the grid adds columns instead of stretching.
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: _kMaxBookCardWidth,
+                    mainAxisExtent: _kBookCardHeight,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                  ),
+                  itemCount: _books.length,
+                  itemBuilder: (context, index) {
+                    final book = _books[index];
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      elevation: 2,
+                      child: InkWell(
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => BookDetailScreen(book: book),
+                            ),
+                          );
+                          _loadBooks();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  CircleAvatar(
+                                    backgroundColor:
+                                    Theme.of(context).colorScheme.primaryContainer,
+                                    child: Icon(
+                                      Icons.book,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onPrimaryContainer,
+                                    ),
+                                  ),
+                                  PopupMenuButton<String>(
+                                    icon: const Icon(Icons.more_vert),
+                                    onSelected: (value) {
+                                      if (value == 'share') {
+                                        SharingService.shareRecipeBook(book);
+                                      } else if (value == 'delete') {
+                                        _deleteBook(book);
+                                      }
+                                    },
+                                    itemBuilder: (context) => [
+                                      const PopupMenuItem(
+                                        value: 'share',
+                                        child: Row(
                                           children: [
-                                            Text(
-                                              recipe.category,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .labelSmall
-                                                  ?.copyWith(
-                                                    color: Theme.of(context).colorScheme.primary,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              recipe.title,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleSmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                            Icon(Icons.share),
+                                            SizedBox(width: 8),
+                                            Text('Share Book'),
+                                          ],
+                                        ),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'delete',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.delete),
+                                            SizedBox(width: 8),
+                                            Text('Delete Book'),
                                           ],
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
+                                ],
                               ),
-                            );
-                          },
-                        ),
-            ),
-            const SizedBox(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: Text(
-                'My Recipe Books',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _books.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32.0),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.menu_book, size: 64, color: Colors.grey),
-                              const SizedBox(height: 16),
+                              const Spacer(),
                               Text(
-                                'No recipe books found',
-                                style: Theme.of(context).textTheme.titleLarge,
+                                book.name,
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                book.description.isNotEmpty
+                                    ? book.description
+                                    : 'Recipe collection',
+                                style: Theme.of(context).textTheme.bodySmall,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
                         ),
-                      )
-                    : GridView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        padding: const EdgeInsets.all(16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 16,
-                          mainAxisSpacing: 16,
-                          childAspectRatio: 0.9,
-                        ),
-                        itemCount: _books.length,
-                        itemBuilder: (context, index) {
-                          final book = _books[index];
-                          return Card(
-                            clipBehavior: Clip.antiAlias,
-                            elevation: 2,
-                            child: InkWell(
-                              onTap: () async {
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => BookDetailScreen(book: book),
-                                  ),
-                                );
-                                _loadBooks();
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(16.0),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        CircleAvatar(
-                                          backgroundColor:
-                                              Theme.of(context).colorScheme.primaryContainer,
-                                          child: Icon(
-                                            Icons.book,
-                                            color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                          ),
-                                        ),
-                                        PopupMenuButton<String>(
-                                          icon: const Icon(Icons.more_vert),
-                                          onSelected: (value) {
-                                            if (value == 'share') {
-                                              SharingService.shareRecipeBook(book);
-                                            } else if (value == 'delete') {
-                                              _deleteBook(book);
-                                            }
-                                          },
-                                          itemBuilder: (context) => [
-                                            const PopupMenuItem(
-                                              value: 'share',
-                                              child: Row(
-                                                children: [
-                                                  Icon(Icons.share),
-                                                  SizedBox(width: 8),
-                                                  Text('Share Book'),
-                                                ],
-                                              ),
-                                            ),
-                                            const PopupMenuItem(
-                                              value: 'delete',
-                                              child: Row(
-                                                children: [
-                                                  Icon(Icons.delete),
-                                                  SizedBox(width: 8),
-                                                  Text('Delete Book'),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                    const Spacer(),
-                                    Text(
-                                      book.name,
-                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      book.description.isNotEmpty
-                                          ? book.description
-                                          : 'Recipe collection',
-                                      style: Theme.of(context).textTheme.bodySmall,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
                       ),
-          ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
