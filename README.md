@@ -6,7 +6,7 @@ A modern **Flutter** application built with **Material 3** for managing, organiz
 
 ## 📱 Screenshots
 
-| Home & Suggested Recipes | Recipe Book View | Recipe Detail | Settings & Dark Mode |
+| Home & Suggested Recipes | Recipe Book View | Recipe Detail | Settings |
 | :---: | :---: | :---: | :---: |
 | ![Home & Suggested](assets/screenshots/Screenshot_1.png) | ![Recipe Book](assets/screenshots/Screenshot_2.png) | ![Recipe Detail](assets/screenshots/Screenshot_3.png) | ![Settings & Theme](assets/screenshots/Screenshot_4.png) |
 
@@ -50,6 +50,32 @@ A modern **Flutter** application built with **Material 3** for managing, organiz
 
 ---
 
+## 🔌 Connecting to a Mealie Server
+
+Pimenton supports connecting to your self-hosted **Mealie** instance to import recipes directly into a dedicated "Mealie" cookbook.
+
+### Step 1: Get your Mealie API key
+1. Log in to your Mealie web UI.
+2. Go to **Account** → **User settings**.
+3. Check the case/enable option to obtain an **API key** (usually under "API" or "API Tokens").
+4. Copy the generated API token.
+5. Also copy your Mealie server URL (e.g. `https://mealie.local`).
+
+### Step 2: Connect from Pimenton
+1. Open **Settings** in Pimenton.
+2. Scroll to the **Integrations** section → **Mealie Server**.
+3. Paste your Mealie server URL into **Server URL**.
+4. Paste your API token into **API Token (Optional)**.
+5. Tap **Connect**.
+
+   - A loading spinner appears while Pimenton contacts your server (timeout after 40 seconds).
+   - Pimenton verifies credentials, creates the **Mealie** cookbook, and fetches every recipe from your server into it.
+   - On success a green SnackBar confirms: *"Successfully connected and synchronized recipes!"*
+
+The **Mealie** book now appears in first position on the home screen, and every recipe is available locally.
+
+---
+
 ## 📦 Supported File Formats & Sources for Import
 
 | Format / Source | Extension / Source | Description |
@@ -60,12 +86,9 @@ A modern **Flutter** application built with **Material 3** for managing, organiz
 
 ---
 
-
----
-
 ## Download
 
-you can download the pre-release directly from GitHub: https://github.com/ctrlVnt/Pimenton/releases/tag/pre-release
+You can download the pre-release directly from GitHub: https://github.com/ctrlVnt/Pimenton/releases/tag/pre-release
 
 ---
 
