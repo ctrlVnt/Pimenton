@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../main.dart';
 import '../services/storage_service.dart';
+import '../services/mealie_service.dart';
+import '../models/recipe_book.dart';
 
 /// Maximum width of the settings content on large screens.
 const double _kMaxContentWidth = 640;
@@ -16,6 +18,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late ThemeMode _selectedThemeMode;
   final TextEditingController _mealieUrlController = TextEditingController();
   final TextEditingController _mealieTokenController = TextEditingController();
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -47,6 +50,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
     themeModeNotifier.value = mode;
     StorageService.instance.saveThemeMode(mode);
+  }
+
+  Future<void> _connectToMealie() async {
+    final url = _mealieUrlController.text.trim();
+    final token = _mealieTokenController.text.trim();
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a server URL first')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      // Use a 40s timeout for the full sync process
+      final syncResult = await MealieService.syncWithMealieServer(
+        serverUrl: url,
+        apiToken: token.isEmpty ? null : token,
+      ).timeout(const Duration(seconds: 40));
+
+      if (syncResult.hasError) {
+        throw Exception(syncResult.errorLog);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Successfully connected and synchronized recipes!'),
+        backgroundColor: Colors.green,
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Connection failed: ${e.toString()}'),
+        backgroundColor: Colors.red,
+      ));
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   /// Section title: icon + bold titleLarge (same as "Suggested & Seasonal").
@@ -224,6 +266,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               StorageService.instance.saveMealieApiToken(val);
                             },
                           ),
+                          const SizedBox(height: 16),
+                          _isLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : FilledButton.icon(
+                                  onPressed: _connectToMealie,
+                                  icon: const Icon(Icons.link),
+                                  label: const Text('Connect'),
+                                ),
                         ],
                       ),
                     ),

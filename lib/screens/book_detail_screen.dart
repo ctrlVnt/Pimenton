@@ -737,6 +737,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final theme = Theme.of(context);
     final count = _recipes.length;
     final isMealieBook = widget.book.id == 'mealie_book';
+    final isOnline = isMealieBook ? _isMealieOnline : true;
 
     return Align(
       alignment: Alignment.centerLeft,
