@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../models/recipe.dart';
 import '../models/recipe_book.dart';
 import '../services/file_import_service.dart';
+import '../services/mealie_service.dart';
 import '../services/storage_service.dart';
 import 'recipe_detail_screen.dart';
 import 'recipe_edit_screen.dart';
@@ -67,6 +68,186 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       );
     }
     _loadRecipes();
+  }
+
+  void _showMealieImportDialog() async {
+    final serverUrlController = TextEditingController(
+      text: await StorageService.instance.getMealieServerUrl(),
+    );
+    final apiTokenController = TextEditingController(
+      text: await StorageService.instance.getMealieApiToken(),
+    );
+    final recipeSlugController = TextEditingController();
+
+    bool isImporting = false;
+    String statusMessage = '';
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.dns, color: Colors.deepOrange),
+                  SizedBox(width: 8),
+                  Text('Import from Mealie'),
+                ],
+              ),
+              content: SizedBox(
+                width: MediaQuery.of(context).size.width * 0.85,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Connect to your self-hosted Mealie instance:',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: serverUrlController,
+                        enabled: !isImporting,
+                        decoration: const InputDecoration(
+                          labelText: 'Mealie Server URL',
+                          hintText: 'e.g. https://mealie.local or http://192.168.1.100:9000',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: apiTokenController,
+                        enabled: !isImporting,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'API Token (Optional)',
+                          hintText: 'Leave empty if instance is public',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Divider(),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Import Specific Recipe (Optional):',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: recipeSlugController,
+                        enabled: !isImporting,
+                        decoration: const InputDecoration(
+                          labelText: 'Recipe Slug or Full Mealie URL',
+                          hintText: 'e.g. chocolate-chip-cookies',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      if (statusMessage.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          statusMessage,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                      if (isImporting) ...[
+                        const SizedBox(height: 16),
+                        const Center(child: CircularProgressIndicator()),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: isImporting
+                  ? []
+                  : [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogCtx),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton.tonal(
+                        onPressed: () async {
+                          final serverUrl = serverUrlController.text.trim();
+                          final apiToken = apiTokenController.text.trim();
+                          final slug = recipeSlugController.text.trim();
+
+                          if (serverUrl.isEmpty) {
+                            setDialogState(() {
+                              statusMessage = 'Please enter a valid Mealie Server URL.';
+                            });
+                            return;
+                          }
+
+                          await StorageService.instance.saveMealieServerUrl(serverUrl);
+                          await StorageService.instance.saveMealieApiToken(apiToken);
+
+                          setDialogState(() {
+                            isImporting = true;
+                            statusMessage = 'Fetching from Mealie...';
+                          });
+
+                          if (slug.isNotEmpty) {
+                            final recipe = await MealieService.fetchFromMealieUrl(
+                              serverUrl: serverUrl,
+                              recipeSlugOrId: slug,
+                              apiToken: apiToken,
+                              targetBookId: widget.book.id,
+                            );
+                            if (recipe != null) {
+                              await StorageService.instance.saveRecipe(recipe);
+                              if (!mounted) return;
+                              Navigator.pop(dialogCtx);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Imported "${recipe.title}" from Mealie!')),
+                              );
+                              _loadRecipes();
+                            } else {
+                              setDialogState(() {
+                                isImporting = false;
+                                statusMessage = 'Could not find or parse recipe "$slug". Check URL and Token.';
+                              });
+                            }
+                          } else {
+                            final recipes = await MealieService.fetchAllFromMealieServer(
+                              serverUrl: serverUrl,
+                              apiToken: apiToken,
+                              targetBookId: widget.book.id,
+                            );
+                            if (recipes.isNotEmpty) {
+                              for (var r in recipes) {
+                                await StorageService.instance.saveRecipe(r);
+                              }
+                              if (!mounted) return;
+                              Navigator.pop(dialogCtx);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Imported ${recipes.length} recipe(s) from Mealie!')),
+                              );
+                              _loadRecipes();
+                            } else {
+                              setDialogState(() {
+                                isImporting = false;
+                                statusMessage = 'No recipes found or connection failed. Check URL & Token.';
+                              });
+                            }
+                          }
+                        },
+                        child: const Text('Import'),
+                      ),
+                    ],
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showAddRecipeOptions() {
@@ -143,9 +324,150 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     _importFiles();
                   },
                 ),
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
+                    child: Icon(
+                      Icons.dns,
+                      color: Theme.of(context).colorScheme.onTertiaryContainer,
+                    ),
+                  ),
+                  title: const Text('Import from Mealie'),
+                  subtitle: const Text('Connect to self-hosted Mealie instance'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _showMealieImportDialog();
+                  },
+                ),
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  void _exportBookToMealie() async {
+    final serverUrlController = TextEditingController(
+      text: await StorageService.instance.getMealieServerUrl(),
+    );
+    final apiTokenController = TextEditingController(
+      text: await StorageService.instance.getMealieApiToken(),
+    );
+
+    bool isExporting = false;
+    String statusMessage = '';
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.dns, color: Colors.deepOrange),
+                  SizedBox(width: 8),
+                  Text('Export Book to Mealie'),
+                ],
+              ),
+              content: SizedBox(
+                width: MediaQuery.of(context).size.width * 0.85,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Export ${_recipes.length} recipe(s) from "${widget.book.name}" to Mealie:'),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: serverUrlController,
+                        enabled: !isExporting,
+                        decoration: const InputDecoration(
+                          labelText: 'Mealie Server URL',
+                          hintText: 'https://mealie.local',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: apiTokenController,
+                        enabled: !isExporting,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'API Token (Optional)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      if (statusMessage.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          statusMessage,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                      if (isExporting) ...[
+                        const SizedBox(height: 16),
+                        const Center(child: CircularProgressIndicator()),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: isExporting
+                  ? []
+                  : [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogCtx),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () async {
+                          final serverUrl = serverUrlController.text.trim();
+                          final apiToken = apiTokenController.text.trim();
+
+                          if (serverUrl.isEmpty) {
+                            setDialogState(() {
+                              statusMessage = 'Please enter a valid Mealie Server URL.';
+                            });
+                            return;
+                          }
+
+                          await StorageService.instance.saveMealieServerUrl(serverUrl);
+                          await StorageService.instance.saveMealieApiToken(apiToken);
+
+                          setDialogState(() {
+                            isExporting = true;
+                            statusMessage = 'Exporting ${_recipes.length} recipes to Mealie...';
+                          });
+
+                          final count = await MealieService.exportBookToMealie(
+                            recipes: _recipes,
+                            serverUrl: serverUrl,
+                            apiToken: apiToken,
+                          );
+
+                          if (!mounted) return;
+                          Navigator.pop(dialogCtx);
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Successfully exported $count / ${_recipes.length} recipe(s) to Mealie!'),
+                            ),
+                          );
+                        },
+                        child: const Text('Export All'),
+                      ),
+                    ],
+            );
+          },
         );
       },
     );
@@ -160,6 +482,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.book.name),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.dns_outlined),
+            tooltip: 'Export Book to Mealie',
+            onPressed: _exportBookToMealie,
+          ),
+        ],
       ),
       body: Column(
         children: [

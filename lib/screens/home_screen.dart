@@ -29,13 +29,31 @@ class _HomeScreenState extends State<HomeScreen> {
   List<SuggestedRecipe> _suggestedRecipes = [];
   bool _isSuggestedLoading = true;
   String _selectedSuggestedCategory = 'All';
+  bool _showMealieBanner = false;
 
   @override
   void initState() {
     super.initState();
+    _checkMealieBannerStatus();
     _loadBooks();
     _loadSuggestedRecipes();
     _initShareIntentHandler();
+  }
+
+  Future<void> _checkMealieBannerStatus() async {
+    final isDismissed = await StorageService.instance.isMealieBannerDismissed();
+    final mealieUrl = await StorageService.instance.getMealieServerUrl();
+    if (!mounted) return;
+    setState(() {
+      _showMealieBanner = !isDismissed && mealieUrl.isEmpty;
+    });
+  }
+
+  void _dismissMealieBanner() {
+    setState(() {
+      _showMealieBanner = false;
+    });
+    StorageService.instance.setMealieBannerDismissed(true);
   }
 
   Future<void> _loadSuggestedRecipes([String category = 'All']) async {
@@ -790,6 +808,65 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_showMealieBanner)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Card(
+                  elevation: 0,
+                  color: Theme.of(context).colorScheme.tertiaryContainer.withOpacity(0.5),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12.0),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: Theme.of(context).colorScheme.tertiary,
+                          child: Icon(
+                            Icons.dns,
+                            color: Theme.of(context).colorScheme.onTertiary,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Connect to Mealie',
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Sync your recipes with your self-hosted Mealie server',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const SettingsScreen(),
+                              ),
+                            );
+                            _checkMealieBannerStatus();
+                            _loadBooks();
+                          },
+                          child: const Text('Connect'),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: _dismissMealieBanner,
+                          tooltip: 'Dismiss',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Card(

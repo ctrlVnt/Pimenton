@@ -11,11 +11,30 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late ThemeMode _selectedThemeMode;
+  final TextEditingController _mealieUrlController = TextEditingController();
+  final TextEditingController _mealieTokenController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _selectedThemeMode = themeModeNotifier.value;
+    _loadMealieSettings();
+  }
+
+  void _loadMealieSettings() async {
+    final url = await StorageService.instance.getMealieServerUrl();
+    final token = await StorageService.instance.getMealieApiToken();
+    setState(() {
+      _mealieUrlController.text = url;
+      _mealieTokenController.text = token;
+    });
+  }
+
+  @override
+  void dispose() {
+    _mealieUrlController.dispose();
+    _mealieTokenController.dispose();
+    super.dispose();
   }
 
   void _updateThemeMode(ThemeMode mode) {
@@ -100,6 +119,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _updateThemeMode(newSelection.first);
                       },
                     ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              'Integrations',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          Card(
+            elevation: 0,
+            color: theme.colorScheme.surfaceContainerHigh,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.dns_outlined,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'Mealie Server',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _mealieUrlController,
+                    decoration: const InputDecoration(
+                      labelText: 'Server URL',
+                      hintText: 'https://mealie.local',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (val) {
+                      StorageService.instance.saveMealieServerUrl(val);
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _mealieTokenController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'API Token (Optional)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (val) {
+                      StorageService.instance.saveMealieApiToken(val);
+                    },
                   ),
                 ],
               ),

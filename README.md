@@ -20,7 +20,8 @@ A modern **Flutter** application built with **Material 3** for managing, organiz
 - **✍️ Manual Recipe Creation & Editing**: Build rich recipe entries with prep time, cook time, servings, step-by-step instructions, ingredients list, and custom hero images.
 - **🌐 Web Page Import (In-App Browser)**: Navigate to any recipe website using an in-app WebView and extract recipes automatically using Schema.org `JSON-LD` parser.
 - **🔗 Social Link Extraction**: Paste direct links from Instagram, TikTok, Facebook, or food blogs to automatically scrape title, image, and description meta-data.
-- **📁 File Import Support**: Import recipes from `.json` files.
+- **🏠 Mealie Self-Hosted Integration**: Connect directly to your self-hosted **Mealie** server to import all recipes or individual recipes by slug/URL.
+- **📁 File Import Support**: Import recipes from `.json` files (including Mealie JSON exports) or `.paprika` archives.
 - **📤 Easy Sharing**: Export individual recipes or entire cookbooks as JSON files using the native system share dialog.
 - **🎨 Material 3 UI & Dynamic Theming**: Clean, responsive layout with Material 3 components and customizable Theme Choice (Light, Dark, or System default) saved in Settings.
 
@@ -49,11 +50,13 @@ A modern **Flutter** application built with **Material 3** for managing, organiz
 
 ---
 
-## 📦 Supported File Formats for Import
+## 📦 Supported File Formats & Sources for Import
 
-| Format | Extension | Description |
+| Format / Source | Extension / Source | Description |
 | :--- | :--- | :--- |
-| **JSON** | `.json` | Single recipe JSON object or array of recipe objects |
+| **Mealie Server** | API / URL | Direct connection to self-hosted Mealie instance |
+| **JSON** | `.json` | Single recipe JSON, array of recipes, or Mealie JSON export |
+| **Paprika Archive** | `.paprikarecipes` / `.zip` | Zip archive containing gzipped JSON files |
 
 ---
 

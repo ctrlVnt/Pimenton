@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import '../models/recipe.dart';
+import 'mealie_service.dart';
 import 'storage_service.dart';
 
 class FileImportService {
@@ -37,6 +38,14 @@ class FileImportService {
     return importedCount;
   }
 
+  static bool _isMealieMap(Map<String, dynamic> map) {
+    return map.containsKey('recipeIngredient') ||
+        map.containsKey('recipeInstructions') ||
+        map.containsKey('recipeYield') ||
+        map.containsKey('orgURL') ||
+        map.containsKey('slug');
+  }
+
   static Future<int> _importJsonFile(File file, String bookId) async {
     try {
       final content = await file.readAsString();
@@ -46,10 +55,12 @@ class FileImportService {
       if (decoded is List) {
         for (var item in decoded) {
           if (item is Map<String, dynamic>) {
-            final recipe = Recipe.fromJson(item).copyWith(
-              id: DateTime.now().millisecondsSinceEpoch.toString() + '_$count',
-              bookId: bookId,
-            );
+            final recipe = _isMealieMap(item)
+                ? MealieService.parseMealieJson(item, bookId)
+                : Recipe.fromJson(item).copyWith(
+                    id: DateTime.now().millisecondsSinceEpoch.toString() + '_$count',
+                    bookId: bookId,
+                  );
             await StorageService.instance.saveRecipe(recipe);
             count++;
           }
@@ -58,19 +69,23 @@ class FileImportService {
         if (decoded.containsKey('recipes') && decoded['recipes'] is List) {
           for (var item in decoded['recipes']) {
             if (item is Map<String, dynamic>) {
-              final recipe = Recipe.fromJson(item).copyWith(
-                id: DateTime.now().millisecondsSinceEpoch.toString() + '_$count',
-                bookId: bookId,
-              );
+              final recipe = _isMealieMap(item)
+                  ? MealieService.parseMealieJson(item, bookId)
+                  : Recipe.fromJson(item).copyWith(
+                      id: DateTime.now().millisecondsSinceEpoch.toString() + '_$count',
+                      bookId: bookId,
+                    );
               await StorageService.instance.saveRecipe(recipe);
               count++;
             }
           }
         } else {
-          final recipe = Recipe.fromJson(decoded).copyWith(
-            id: DateTime.now().millisecondsSinceEpoch.toString(),
-            bookId: bookId,
-          );
+          final recipe = _isMealieMap(decoded)
+              ? MealieService.parseMealieJson(decoded, bookId)
+              : Recipe.fromJson(decoded).copyWith(
+                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  bookId: bookId,
+                );
           await StorageService.instance.saveRecipe(recipe);
           count++;
         }

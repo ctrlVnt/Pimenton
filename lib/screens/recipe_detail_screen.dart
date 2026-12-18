@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/recipe.dart';
+import '../services/mealie_service.dart';
 import '../services/sharing_service.dart';
 import '../services/storage_service.dart';
 import 'recipe_edit_screen.dart';
@@ -211,6 +212,140 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
 
       return text;
     });
+  }
+
+  void _exportToMealie() async {
+    final serverUrlController = TextEditingController(
+      text: await StorageService.instance.getMealieServerUrl(),
+    );
+    final apiTokenController = TextEditingController(
+      text: await StorageService.instance.getMealieApiToken(),
+    );
+
+    bool isExporting = false;
+    String statusMessage = '';
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Row(
+                children: [
+                  Icon(Icons.dns, color: Colors.deepOrange),
+                  SizedBox(width: 8),
+                  Text('Export to Mealie'),
+                ],
+              ),
+              content: SizedBox(
+                width: MediaQuery.of(context).size.width * 0.85,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Export "${_currentRecipe.title}" to your Mealie server:'),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: serverUrlController,
+                        enabled: !isExporting,
+                        decoration: const InputDecoration(
+                          labelText: 'Mealie Server URL',
+                          hintText: 'https://mealie.local',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: apiTokenController,
+                        enabled: !isExporting,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'API Token (Optional)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                      if (statusMessage.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          statusMessage,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                      if (isExporting) ...[
+                        const SizedBox(height: 16),
+                        const Center(child: CircularProgressIndicator()),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              actions: isExporting
+                  ? []
+                  : [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogCtx),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () async {
+                          final serverUrl = serverUrlController.text.trim();
+                          final apiToken = apiTokenController.text.trim();
+
+                          if (serverUrl.isEmpty) {
+                            setDialogState(() {
+                              statusMessage = 'Please enter a valid Mealie Server URL.';
+                            });
+                            return;
+                          }
+
+                          await StorageService.instance.saveMealieServerUrl(serverUrl);
+                          await StorageService.instance.saveMealieApiToken(apiToken);
+
+                          setDialogState(() {
+                            isExporting = true;
+                            statusMessage = 'Exporting recipe to Mealie...';
+                          });
+
+                          final success = await MealieService.exportRecipeToMealie(
+                            recipe: _currentRecipe,
+                            serverUrl: serverUrl,
+                            apiToken: apiToken,
+                          );
+
+                          if (!mounted) return;
+                          Navigator.pop(dialogCtx);
+
+                          if (success) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Exported "${_currentRecipe.title}" to Mealie!'),
+                              ),
+                            );
+                          } else {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Export to Mealie failed. Check Server URL and Token.'),
+                              ),
+                            );
+                          }
+                        },
+                        child: const Text('Export Recipe'),
+                      ),
+                    ],
+            );
+          },
+        );
+      },
+    );
   }
 
   void _editRecipe() async {
@@ -461,6 +596,11 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
       appBar: AppBar(
         title: Text(_currentRecipe.title),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.dns_outlined),
+            tooltip: 'Export to Mealie',
+            onPressed: _exportToMealie,
+          ),
           IconButton(
             icon: const Icon(Icons.share),
             onPressed: () => SharingService.shareRecipe(_currentRecipe),
