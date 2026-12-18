@@ -38,11 +38,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   // Multi-selection state
   bool _isSelectionMode = false;
   final Set<String> _selectedIds = {};
+  bool _isMealieOnline = false;
 
   @override
   void initState() {
     super.initState();
     _loadRecipes();
+    _checkMealieServerStatus();
   }
 
   Future<void> _loadRecipes() async {
@@ -55,6 +57,29 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       _recipes = list;
       _isLoading = false;
     });
+  }
+
+  Future<void> _checkMealieServerStatus() async {
+    final url = await StorageService.instance.getMealieServerUrl();
+    final isOnline = url.isNotEmpty && await MealieService.isMealieOnline(url);
+    if (!mounted) return;
+    setState(() => _isMealieOnline = isOnline);
+  }
+
+  /// Builds the online/offline status indicator for the AppBar.
+  /// Shows a green dot when the Mealie server is reachable,
+  /// and a red dot otherwise.
+  Widget _buildServerStatusIcon() {
+    final isMealieBook = widget.book.id == 'mealie_book';
+    if (!isMealieBook) return const SizedBox.shrink();
+    final online = _isMealieOnline;
+    return IconButton(
+      tooltip: online ? 'Mealie server online' : 'Mealie server offline',
+      icon: online
+          ? const Icon(Icons.check_circle, size: 24, color: Colors.green)
+          : const Icon(Icons.cancel, size: 24, color: Colors.red),
+      onPressed: null,
+    );
   }
 
   void _openCreateRecipe() async {
@@ -711,6 +736,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   Widget _buildBookBanner() {
     final theme = Theme.of(context);
     final count = _recipes.length;
+    final isMealieBook = widget.book.id == 'mealie_book';
+
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
@@ -724,9 +751,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: theme.colorScheme.primary,
+                  backgroundColor:
+                      isMealieBook
+                          ? theme.colorScheme.secondary
+                          : theme.colorScheme.primary,
                   child: Icon(
-                    Icons.book,
+                    isMealieBook ? Icons.sync : Icons.book,
                     color: theme.colorScheme.onPrimary,
                   ),
                 ),
@@ -735,13 +765,19 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        widget.book.name,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              widget.book.name,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -969,16 +1005,18 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   tooltip: 'Delete selected',
                   onPressed: _selectedIds.isEmpty ? null : _deleteSelected,
                 ),
+                _buildServerStatusIcon(),
               ],
             )
           : AppBar(
               title: Text(widget.book.name),
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.dns_outlined),
+                  icon: const Icon(Icons.upload),
                   tooltip: 'Export Book to Mealie',
                   onPressed: _exportBookToMealie,
                 ),
+                _buildServerStatusIcon(),
               ],
             ),
       // The scroll view fills the window (so the scrollbar stays at the edge),

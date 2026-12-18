@@ -253,6 +253,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _isLoading = true;
     });
     final books = await StorageService.instance.getBooks();
+    // Keep the Mealie book (id == 'mealie_book') always in first position.
+    books.sort((a, b) {
+      final aIsMealie = a.id == 'mealie_book';
+      final bIsMealie = b.id == 'mealie_book';
+      if (aIsMealie != bIsMealie) return aIsMealie ? -1 : 1;
+      return 0;
+    });
     setState(() {
       _books = books;
       _isLoading = false;
@@ -1116,9 +1123,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   itemCount: _books.length,
                   itemBuilder: (context, index) {
                     final book = _books[index];
+                    final isMealieBook = book.id == 'mealie_book';
                     return Card(
                       clipBehavior: Clip.antiAlias,
                       elevation: 2,
+                      color: isMealieBook
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : null,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: isMealieBook
+                            ? const BorderSide(color: Colors.yellow, width: 2)
+                            : BorderSide.none,
+                      ),
+                      margin: const EdgeInsets.all(0),
                       child: InkWell(
                         onTap: () async {
                           await Navigator.push(
@@ -1139,12 +1157,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 children: [
                                   CircleAvatar(
                                     backgroundColor:
-                                    Theme.of(context).colorScheme.primaryContainer,
+                                        isMealieBook
+                                            ? Theme.of(context).colorScheme.secondary
+                                            : Theme.of(context).colorScheme.primaryContainer,
                                     child: Icon(
-                                      Icons.book,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onPrimaryContainer,
+                                      isMealieBook
+                                          ? Icons.sync
+                                          : Icons.book,
+                                      color: Theme.of(context).colorScheme.onPrimaryContainer,
                                     ),
                                   ),
                                   PopupMenuButton<String>(

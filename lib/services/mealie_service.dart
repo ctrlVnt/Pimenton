@@ -46,6 +46,20 @@ class MealieService {
     return headers;
   }
 
+  /// Checks whether the Mealie server is reachable and responding.
+  static Future<bool> isMealieOnline(String serverUrl) async {
+    try {
+      final cleanBase = _cleanBaseUrl(serverUrl);
+      if (cleanBase.isEmpty) return false;
+      final response = await http
+          .get(Uri.parse('$cleanBase/api/about'), headers: _headers(null))
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Approximates the slug Mealie generates from a recipe name.
   static String _slugify(String title) {
     const accents = {
