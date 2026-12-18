@@ -35,6 +35,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   bool _isLoading = true;
   String _searchQuery = '';
 
+  // Multi-selection state
+  bool _isSelectionMode = false;
+  final Set<String> _selectedIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +84,202 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         SnackBar(content: Text('Imported $count recipe(s)')),
       );
     }
+    _loadRecipes();
+  }
+
+  void _openRecipe(Recipe recipe) async {
+    final res = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => RecipeDetailScreen(recipe: recipe),
+      ),
+    );
+    if (res == true) _loadRecipes();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Multi-selection
+  // ---------------------------------------------------------------------------
+
+  void _enterSelectionMode(Recipe recipe) {
+    setState(() {
+      _isSelectionMode = true;
+      _selectedIds.clear();
+      _selectedIds.add(recipe.id);
+    });
+  }
+
+  void _toggleSelection(Recipe recipe) {
+    setState(() {
+      if (_selectedIds.contains(recipe.id)) {
+        _selectedIds.remove(recipe.id);
+        if (_selectedIds.isEmpty) _isSelectionMode = false;
+      } else {
+        _selectedIds.add(recipe.id);
+      }
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  void _setAllSelected(List<Recipe> recipes, bool selected) {
+    setState(() {
+      if (selected) {
+        _selectedIds.addAll(recipes.map((r) => r.id));
+      } else {
+        _selectedIds.clear();
+      }
+    });
+  }
+
+  Future<void> _copySelectedToBook() async {
+    final selectedRecipes =
+        _recipes.where((r) => _selectedIds.contains(r.id)).toList();
+    if (selectedRecipes.isEmpty) return;
+
+    final books = await StorageService.instance.getBooks();
+    final otherBooks = books.where((b) => b.id != widget.book.id).toList();
+    if (!mounted) return;
+
+    if (otherBooks.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No other recipe books available. Create one first.'),
+        ),
+      );
+      return;
+    }
+
+    String? targetBookId;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text('Copy ${selectedRecipes.length} recipe(s)'),
+              content: SizedBox(
+                width: (MediaQuery.of(context).size.width * 0.85).clamp(0.0, 480.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Choose the destination book:'),
+                    const SizedBox(height: 8),
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: otherBooks.length,
+                        itemBuilder: (context, index) {
+                          final book = otherBooks[index];
+                          return RadioListTile<String>(
+                            title: Text(book.name),
+                            value: book.id,
+                            groupValue: targetBookId,
+                            onChanged: (value) {
+                              setDialogState(() => targetBookId = value);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed:
+                      targetBookId == null ? null : () => Navigator.pop(dialogCtx, true),
+                  child: const Text('Copy'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed != true || targetBookId == null || !mounted) return;
+
+    final destinationBookId = targetBookId!;
+    int copied = 0;
+    for (final r in selectedRecipes) {
+      final copy = Recipe(
+        id: '${DateTime.now().millisecondsSinceEpoch}_$copied',
+        bookId: destinationBookId,
+        title: r.title,
+        description: r.description,
+        ingredients: List<String>.from(r.ingredients),
+        instructions: List<String>.from(r.instructions),
+        prepTime: r.prepTime,
+        cookTime: r.cookTime,
+        servings: r.servings,
+        imageUrl: r.imageUrl,
+        sourceUrl: r.sourceUrl,
+      );
+      await StorageService.instance.saveRecipe(copy);
+      copied++;
+    }
+
+    if (!mounted) return;
+    final targetName = books
+        .firstWhere((b) => b.id == destinationBookId, orElse: () => otherBooks.first)
+        .name;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Copied $copied recipe(s) to "$targetName"')),
+    );
+    _exitSelectionMode();
+  }
+
+  Future<void> _deleteSelected() async {
+    final count = _selectedIds.length;
+    if (count == 0) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Delete recipes?'),
+        content: Text(
+          'This will permanently delete $count selected recipe(s) from "${widget.book.name}".',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    for (final id in List<String>.from(_selectedIds)) {
+      await StorageService.instance.deleteRecipe(id);
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Deleted $count recipe(s)')),
+    );
+    _exitSelectionMode();
     _loadRecipes();
   }
 
@@ -603,70 +803,105 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     );
   }
 
-  Widget _buildRecipeCard(Recipe recipe) {
+  Widget _buildRecipeCard(Recipe recipe, bool isSelected) {
     final theme = Theme.of(context);
     final placeholderColor = theme.colorScheme.surfaceContainerHighest;
 
     return Card(
       clipBehavior: Clip.antiAlias,
-      elevation: 2,
+      elevation: isSelected ? 6 : 2,
       margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: isSelected
+            ? BorderSide(color: theme.colorScheme.primary, width: 3)
+            : BorderSide.none,
+      ),
       child: InkWell(
-        onTap: () async {
-          final res = await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => RecipeDetailScreen(recipe: recipe),
-            ),
-          );
-          if (res == true) _loadRecipes();
+        onTap: () {
+          if (_isSelectionMode) {
+            _toggleSelection(recipe);
+            return;
+          }
+          _openRecipe(recipe);
         },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        onLongPress: () => _enterSelectionMode(recipe),
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Expanded(
-              child: recipe.imageUrl.isNotEmpty
-                  ? CachedNetworkImage(
-                imageUrl: recipe.imageUrl,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                errorWidget: (_, __, ___) => Container(
-                  color: placeholderColor,
-                  child: const Center(child: Icon(Icons.fastfood, size: 36)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: recipe.imageUrl.isNotEmpty
+                      ? CachedNetworkImage(
+                    imageUrl: recipe.imageUrl,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    errorWidget: (_, __, ___) => Container(
+                      color: placeholderColor,
+                      child: const Center(child: Icon(Icons.fastfood, size: 36)),
+                    ),
+                  )
+                      : Container(
+                    color: placeholderColor,
+                    child: const Center(child: Icon(Icons.restaurant, size: 36)),
+                  ),
                 ),
-              )
-                  : Container(
-                color: placeholderColor,
-                child: const Center(child: Icon(Icons.restaurant, size: 36)),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(10.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    recipe.title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                Padding(
+                  padding: const EdgeInsets.all(10.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        recipe.title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        recipe.description.isNotEmpty
+                            ? recipe.description
+                            : '${recipe.ingredients.length} ingredients',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    recipe.description.isNotEmpty
-                        ? recipe.description
-                        : '${recipe.ingredients.length} ingredients',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
+            if (_isSelectionMode)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.surface.withOpacity(0.85),
+                    border: Border.all(
+                      color: isSelected
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.outline,
+                      width: 2,
+                    ),
+                  ),
+                  child: isSelected
+                      ? Icon(Icons.check, size: 18, color: theme.colorScheme.onPrimary)
+                      : null,
+                ),
+              ),
           ],
         ),
       ),
@@ -684,17 +919,46 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         .where((r) => r.title.toLowerCase().contains(_searchQuery.toLowerCase()))
         .toList();
 
+    final isAllSelected = filteredRecipes.isNotEmpty &&
+        filteredRecipes.every((r) => _selectedIds.contains(r.id));
+
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.book.name),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.dns_outlined),
-            tooltip: 'Export Book to Mealie',
-            onPressed: _exportBookToMealie,
-          ),
-        ],
-      ),
+      appBar: _isSelectionMode
+          ? AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.close),
+                tooltip: 'Exit selection',
+                onPressed: _exitSelectionMode,
+              ),
+              title: Text('${_selectedIds.length} selected'),
+              actions: [
+                IconButton(
+                  icon: Icon(isAllSelected ? Icons.deselect : Icons.select_all),
+                  tooltip: isAllSelected ? 'Deselect all' : 'Select all',
+                  onPressed: () => _setAllSelected(filteredRecipes, !isAllSelected),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.folder_copy_outlined),
+                  tooltip: 'Copy to another book',
+                  onPressed: _selectedIds.isEmpty ? null : _copySelectedToBook,
+                ),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  tooltip: 'Delete selected',
+                  onPressed: _selectedIds.isEmpty ? null : _deleteSelected,
+                ),
+              ],
+            )
+          : AppBar(
+              title: Text(widget.book.name),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.dns_outlined),
+                  tooltip: 'Export Book to Mealie',
+                  onPressed: _exportBookToMealie,
+                ),
+              ],
+            ),
       // The scroll view fills the window (so the scrollbar stays at the edge),
       // while the content is centered with a maximum width via side padding.
       body: LayoutBuilder(
@@ -752,7 +1016,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       mainAxisSpacing: 16,
                     ),
                     delegate: SliverChildBuilderDelegate(
-                          (context, index) => _buildRecipeCard(filteredRecipes[index]),
+                          (context, index) {
+                        final recipe = filteredRecipes[index];
+                        return _buildRecipeCard(
+                          recipe,
+                          _selectedIds.contains(recipe.id),
+                        );
+                      },
                       childCount: filteredRecipes.length,
                     ),
                   ),
@@ -761,11 +1031,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showAddRecipeOptions,
-        icon: const Icon(Icons.add),
-        label: const Text('Add Recipe'),
-      ),
+      floatingActionButton: _isSelectionMode
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _showAddRecipeOptions,
+              icon: const Icon(Icons.add),
+              label: const Text('Add Recipe'),
+            ),
     );
   }
 }
