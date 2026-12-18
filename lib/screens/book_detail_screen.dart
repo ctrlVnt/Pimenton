@@ -245,34 +245,56 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final count = _selectedIds.length;
     if (count == 0) return;
 
+    bool deleteFromServer = false;
+    final isMealieBook = widget.book.id == 'mealie_book';
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Delete recipes?'),
-        content: Text(
-          'This will permanently delete $count selected recipe(s) from "${widget.book.name}".',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogCtx).colorScheme.error,
-              foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Delete recipes?'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'This will permanently delete $count selected recipe(s) from "${widget.book.name}".',
+                ),
+                if (isMealieBook) ...[
+                  const SizedBox(height: 16),
+                  CheckboxListTile(
+                    value: deleteFromServer,
+                    onChanged: (val) => setDialogState(() => deleteFromServer = val ?? false),
+                    title: const Text('Also delete from Mealie server'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ],
+              ],
             ),
-            onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text('Delete'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogCtx).colorScheme.error,
+                  foregroundColor: Theme.of(dialogCtx).colorScheme.onError,
+                ),
+                onPressed: () => Navigator.pop(dialogCtx, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
     if (confirmed != true || !mounted) return;
 
     for (final id in List<String>.from(_selectedIds)) {
-      await StorageService.instance.deleteRecipe(id);
+      await StorageService.instance.deleteRecipe(id, deleteFromServer: deleteFromServer);
     }
 
     if (!mounted) return;

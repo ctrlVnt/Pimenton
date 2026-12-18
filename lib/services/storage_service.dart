@@ -153,7 +153,7 @@ class StorageService {
     } catch (_) {}
   }
 
-  Future<void> deleteRecipe(String recipeId) async {
+  Future<void> deleteRecipe(String recipeId, {bool deleteFromServer = false}) async {
     final recipes = await getRecipes();
     final index = recipes.indexWhere((r) => r.id == recipeId);
     if (index >= 0) {
@@ -161,7 +161,7 @@ class StorageService {
       recipes.removeAt(index);
       await saveRecipes(recipes);
 
-      if (recipeToDelete.bookId == 'mealie_book') {
+      if (recipeToDelete.bookId == 'mealie_book' && deleteFromServer) {
         _tryDeleteFromMealie(recipeToDelete);
       }
     }

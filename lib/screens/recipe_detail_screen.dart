@@ -406,26 +406,53 @@ class _RecipeDetailScreenState extends State<RecipeDetailScreen> {
   }
 
   void _deleteRecipe() async {
+    bool deleteFromServer = false;
+    final isMealieBook = _currentRecipe.bookId == 'mealie_book';
+
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Recipe'),
-        content: const Text('Are you sure you want to delete this recipe?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: const Text('Delete Recipe'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Are you sure you want to delete this recipe?'),
+                if (isMealieBook) ...[
+                  const SizedBox(height: 16),
+                  CheckboxListTile(
+                    value: deleteFromServer,
+                    onChanged: (val) => setDialogState(() => deleteFromServer = val ?? false),
+                    title: const Text('Also delete from Mealie server'),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                  foregroundColor: Theme.of(ctx).colorScheme.onError,
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
     if (confirm == true) {
-      await StorageService.instance.deleteRecipe(_currentRecipe.id);
+      await StorageService.instance.deleteRecipe(_currentRecipe.id, deleteFromServer: deleteFromServer);
       if (mounted) Navigator.pop(context, true);
     }
   }
