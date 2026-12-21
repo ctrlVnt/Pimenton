@@ -18,6 +18,7 @@ A modern **Flutter** application built with **Material 3** for managing, organiz
 - **🌱 No Waste Kitchen**: Find recipes across your cookbooks based on ingredients you have in your kitchen.
 - **✨ Open Source Suggested & Seasonal Recipes**: Browse weekly specials and seasonal recipes fetched from open source sources, preview details, and save them directly to your cookbooks.
 - **✍️ Manual Recipe Creation & Editing**: Build rich recipe entries with prep time, cook time, servings, step-by-step instructions, ingredients list, and custom hero images.
+- **📷 Camera & Photo OCR Import**: Scan physical cookbooks, handwritten notes, or recipe cards using Google ML Kit on-device text recognition.
 - **🌐 Web Page Import (In-App Browser)**: Navigate to any recipe website using an in-app WebView and extract recipes automatically using Schema.org `JSON-LD` parser.
 - **🔗 Social Link Extraction**: Paste direct links from Instagram, TikTok, Facebook, or food blogs to automatically scrape title, image, and description meta-data.
 - **🏠 Mealie Self-Hosted Integration**: Connect directly to your self-hosted **Mealie** server to import all recipes or individual recipes by slug/URL.
@@ -81,6 +82,7 @@ The **Mealie** book now appears in first position on the home screen, and every 
 | Format / Source | Extension / Source | Description |
 | :--- | :--- | :--- |
 | **Mealie Server** | API / URL | Direct connection to self-hosted Mealie instance |
+| **Camera & Photos** | Camera / Gallery | On-device Google ML Kit OCR text recognition from book pages or written notes |
 | **JSON** | `.json` | Single recipe JSON, array of recipes, or Mealie JSON export |
 | **Paprika Archive** | `.paprikarecipes` / `.zip` | Zip archive containing gzipped JSON files |
 

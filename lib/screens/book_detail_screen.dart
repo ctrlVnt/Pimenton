@@ -8,6 +8,7 @@ import '../services/storage_service.dart';
 import 'recipe_detail_screen.dart';
 import 'recipe_edit_screen.dart';
 import 'web_import_screen.dart';
+import 'ocr_import_screen.dart';
 
 /// Maximum width of the whole page content on large screens.
 const double _kMaxContentWidth = 1100;
@@ -97,6 +98,16 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => WebImportScreen(bookId: widget.book.id),
+      ),
+    );
+    if (result == true) _loadRecipes();
+  }
+
+  void _openOcrImport() async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OcrImportScreen(bookId: widget.book.id),
       ),
     );
     if (result == true) _loadRecipes();
@@ -683,6 +694,18 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 onTap: () {
                   Navigator.pop(context);
                   _openCreateRecipe();
+                },
+              ),
+              ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(Icons.document_scanner, color: scheme.onPrimaryContainer),
+                ),
+                title: const Text('Scan Recipe (OCR / Camera)'),
+                subtitle: const Text('Extract recipe from photo or camera'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _openOcrImport();
                 },
               ),
               ListTile(
