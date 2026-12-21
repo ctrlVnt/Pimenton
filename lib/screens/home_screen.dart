@@ -41,7 +41,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<SuggestedRecipe> _suggestedRecipes = [];
   bool _isSuggestedLoading = true;
-  String _selectedSuggestedCategory = 'All';
   bool _showMealieBanner = false;
 
   @override
@@ -69,13 +68,12 @@ class _HomeScreenState extends State<HomeScreen> {
     StorageService.instance.setMealieBannerDismissed(true);
   }
 
-  Future<void> _loadSuggestedRecipes([String category = 'All']) async {
+  Future<void> _loadSuggestedRecipes() async {
     setState(() {
       _isSuggestedLoading = true;
-      _selectedSuggestedCategory = category;
     });
     final suggestions =
-    await SuggestedRecipesService.fetchSuggestedRecipes(categoryFilter: category);
+    await SuggestedRecipesService.fetchSuggestedRecipes();
     if (!mounted) return;
     setState(() {
       _suggestedRecipes = suggestions;
@@ -982,14 +980,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
-                    children: ['All', 'Weekly Special', 'Seasonal', 'Quick & Easy'].map((cat) {
-                      final isSelected = _selectedSuggestedCategory == cat;
+                    children: [].map((cat) {
                       return Padding(
                         padding: const EdgeInsets.only(right: 8.0),
                         child: FilterChip(
-                          selected: isSelected,
                           label: Text(cat),
-                          onSelected: (_) => _loadSuggestedRecipes(cat),
+                          onSelected: (_) => _loadSuggestedRecipes(),
                         ),
                       );
                     }).toList(),
@@ -1001,7 +997,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: _isSuggestedLoading
                       ? const Center(child: CircularProgressIndicator())
                       : _suggestedRecipes.isEmpty
-                      ? const Center(child: Text('No suggested recipes available.'))
+                      ? const Center(child: Text('No suggested recipes at the moment.'))
                       : ListView.builder(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
